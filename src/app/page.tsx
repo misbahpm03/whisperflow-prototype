@@ -11,6 +11,9 @@ import { Logo } from "@/components/logo";
 import { WaveLine } from "@/components/wave-line";
 import { cn } from "@/lib/utils";
 
+// apps named in docs/customer-profiles.md and docs/feature-list.md (INS-02, PLT-08) as places people dictate into
+const APP_NAMES = ["Slack", "Cursor", "Claude Code", "Codex", "VS Code", "Terminal", "Linear", "Mail", "Claude", "Gmail"];
+
 const NAV = [
   { href: "#how-it-works", label: "How it works" },
   { href: "#in-your-apps", label: "In your apps" },
@@ -82,7 +85,22 @@ export default function Home() {
         </section>
 
         <HoldToTalk />
-        <LandsInApp />
+        <section id="in-your-apps" aria-labelledby="apps-title" className="screen flex flex-col">
+          <div className="wrap flex flex-1 flex-col justify-between gap-6">
+            <LandsInApp />
+            {/* dealt moment: marquee-row. Rendered on the server so React never re-renders what the kit rewrites */}
+            <div>
+              <p className="wf-eyebrow mb-1 text-muted-foreground">The same voice in</p>
+              <div data-moment="marquee-row" data-moment-opts='{"speed": 32, "gap": 56}'>
+                <ul className="mo-mq__track">
+                  {APP_NAMES.map((n) => (
+                    <li key={n}>{n}</li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
         <PromptMode />
         <WhatChanged />
         <Pricing />
