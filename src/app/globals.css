@@ -144,6 +144,20 @@
   .screen { height: auto; min-height: calc(var(--hm, var(--h, 1)) * 100lvh); }
 }
 
+/* one section heading scale for the whole page */
+.wf-h2 {
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-size: clamp(2.25rem, 4.4vw, 3.75rem);
+  line-height: 1.02;
+  letter-spacing: -0.022em;
+}
+.wf-eyebrow {
+  font-family: var(--font-jetbrains), monospace;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 /* focus: a 2px ring in the action colour, 2px off the control, no transition */
 :where(a, button, [tabindex]):focus-visible {
   outline: 2px solid var(--wf-amber);
