@@ -3,6 +3,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { HeroHeadline } from "@/components/hero-headline";
 import { HeroTranscript } from "@/components/hero-transcript";
 import { HoldToTalk } from "@/components/landing/hold-to-talk";
+import { LandsInApp } from "@/components/landing/lands-in-app";
 import { Logo } from "@/components/logo";
 import { WaveLine } from "@/components/wave-line";
 import { cn } from "@/lib/utils";
@@ -55,6 +56,7 @@ export default function Home() {
         </section>
 
         <HoldToTalk />
+        <LandsInApp />
       </main>
 
       <footer className="border-t border-line">
