@@ -1,0 +1,14 @@
+# Landing page design brief
+
+Md Misbahul Islam · 12 December 2026
+
+1. **One idea.** Your voice goes in messy and comes out clean. Every section shows one real sentence move from raw speech to clean text, in a real app.
+2. **Palette.** Sky background #EAF2FA, card surface #F5F9FD, navy text #14233B, muted text #50627A, oak-amber accent #A3581B for buttons, waves and the cursor, light amber #F0C98A behind changed words, green #2F7D4F for "Meaning preserved", red #B3261E for errors. The amber is darker than #B5651D so button text passes 4.5:1. No white page, no gradients, no purple.
+3. **Type.** Fraunces for big headlines, set large and tight. Plus Jakarta Sans for body text. JetBrains Mono for raw transcripts, @file chips and labels. Raw speech is always set in mono, and clean text is always set in sans, so the change is visible in the type itself.
+4. **Motion rules.** Every animation shows a step of the product: listening, streaming, cleaning, landing in an app. Headline typing runs at 80 ms per character, and transcript text runs at 20 ms. Nothing moves only for decoration, except the thin amber wave lines. With reduced motion on, every section shows its final state.
+5. **Section rhythm.** The page uses a split hero, then a full-bleed noisy section, then a wide app window, then a narrow two-column Prompt Mode section, then a narrow reading column for the diff, then pricing as a price list. No two sections share a layout or a card size.
+6. **Real mocks, not icons.** The Slack, Cursor and Mail windows, the prompt card and the diff are small working UI built from the same components the app will use (AppWindow, Card, Badge).
+7. **Copy.** Short, plain sentences. Feature names come from the docs: Faithful Mode, Meaning guard, "What AI changed", Prompt Mode, Voice file tagging. Claims stay inside the docs. Prices are labelled as hypotheses, and demos are labelled as demos. The privacy line comes from PRV-01 and PRV-02: "We never train on your words unless you opt in" and "Nothing kept in the cloud." It sits as a short strip under the diff section. That diff section uses customer-profiles.md test 5, which names "Never trains on your words" as a headline to test.
+8. **Pricing.** Free: 2,000 words a week. Pro: $15 a month, or $12 a month billed annually, with a 14-day trial and no card. Team: $18 per seat a month, billed annually. Sources are customer-profiles.md §4 and prototype-scope.md flow 5.
+9. **What makes it not generic.** The page has no icon cards, no three-column feature grid, no gradient blob, no stock art, no emoji, no logos, no testimonials and no user counts. Layouts are asymmetric. Each section has one big serif line and one working mock.
+10. **Checks per section.** Screenshots at 1440 px and 390 px, checked against the anti-generic list and unslop: sentence case headings, no dashes as punctuation, no vague words, straight quotes.
