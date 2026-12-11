@@ -1,7 +1,7 @@
 "use client";
 
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useEffect, useState } from "react";
-import { useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
 
 /** How many characters of `text` are visible, growing by one every `speed` ms. Reduced motion: all at once. */
