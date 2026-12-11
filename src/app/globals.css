@@ -7,10 +7,10 @@
   --wf-sky: #eaf2fa; /* page background, never pure white */
   --wf-surface: #f5f9fd; /* cards */
   --wf-ink: #14233b; /* deep navy text */
-  --wf-muted: #50627a; /* secondary text */
+  --wf-muted: #3f4f65; /* secondary text: 7:1 on the sky ground */
   --wf-amber: #a3581b; /* oak-amber accent: buttons, waves, cursor */
   --wf-amber-soft: #f0c98a; /* highlighted "changed" words */
-  --wf-success: #2f7d4f;
+  --wf-success: #256a42;
   --wf-error: #b3261e;
   --wf-line: #14233b1a; /* hairline borders */
 
@@ -110,7 +110,7 @@
   }
   html {
     color-scheme: light;
-    scroll-behavior: smooth;
+    scroll-behavior: auto;
     scroll-padding-top: 0;
   }
   body {
@@ -125,12 +125,26 @@
 .wrap {
   position: relative;
   z-index: 1;
-  width: 100%;
-  max-width: 72rem;
+  width: min(100% - 32px, 1216px);
   margin-inline: auto;
-  padding-inline: 16px;
 }
-@media (min-width: 640px) { .wrap { padding-inline: 32px; } }
+@media (min-width: 640px) { .wrap { width: min(100% - 96px, 1216px); } }
+
+/* every two-column split breaks on the same line of a 12-column grid (column 7), so the page has one pair of lines */
+@media (min-width: 768px) {
+  .split { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px; align-items: stretch; }
+  .split > :nth-child(1) { grid-column: 1 / span 6; }
+  .split > :nth-child(2) { grid-column: 7 / span 6; }
+}
+
+/* the pen stroke under a phrase: drawn left to right when .is-drawn is set */
+.wf-stroke {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 24' preserveAspectRatio='none'%3E%3Cpath d='M4 15 C 60 7, 120 19, 180 11 S 270 8, 296 13' fill='none' stroke='%23a3581b' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat left bottom / 0% 0.2em;
+  padding-bottom: 0.08em;
+  transition: background-size 700ms var(--ease-enter);
+}
+.wf-stroke.is-drawn { background-size: 96% 0.2em; }
+@media (prefers-reduced-motion: reduce) { .wf-stroke { transition: none; } }
 
 /* every main > section and the closing footer is one or two screens tall */
 .screen {
@@ -157,6 +171,18 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+
+/* .g2m: on a phone the section is two screens, its .wrap two rows; the second group (.g2m-b) starts
+   --padt under the second screen's top, so each phone screen reads as a section of its own */
+@media (max-width: 639px) {
+  .screen.g2m { min-height: calc(2 * 100lvh); }
+  .g2m > .wrap { display: grid; grid-template-rows: calc(100lvh - var(--padt)) auto; align-content: start; }
+  .g2m .g2m-b { padding-top: var(--padt); }
+}
+
+/* the privacy statement, set larger than the kit's liquid-type default */
+.mo-lt__type.wf-statement { font-size: clamp(56px, 11vw, 168px); max-width: 12ch; }
+@media (max-width: 639px) { .mo-lt__type.wf-statement { font-size: 68px; } }
 
 /* focus: a 2px ring in the action colour, 2px off the control, no transition */
 :where(a, button, [tabindex]):focus-visible {
@@ -199,9 +225,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
   *,
   *::before,
   *::after {

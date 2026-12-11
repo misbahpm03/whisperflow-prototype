@@ -14,6 +14,7 @@ export function AppWindow({
 }) {
   return (
     <div
+      data-ui
       className={cn(
         "overflow-hidden rounded-2xl bg-surface shadow-[0_30px_60px_-30px_#14233b59] ring-1 ring-line",
         className

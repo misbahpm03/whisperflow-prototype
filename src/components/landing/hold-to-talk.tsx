@@ -10,34 +10,34 @@ import { cn } from "@/lib/utils";
 const LINE = ["Let's move", "the release", "to Thursday", "and tell", "support", "before noon."];
 
 type Fragment =
-  | { kind: "keep"; line: number; text: string; x: number; y: number; r: number }
-  | { kind: "filler"; text: string; x: number; y: number; r: number; size: string }
-  | { kind: "wave"; x: number; y: number; r: number; w: number };
+  | { kind: "keep"; line: number; text: string; x: number; y: number }
+  | { kind: "filler"; text: string; x: number; y: number; size: string }
+  | { kind: "wave"; x: number; y: number; w: number };
 
 // x and y are percentages of the stage. The bottom middle stays clear for the button.
 const FRAGMENTS: Fragment[] = [
-  { kind: "filler", text: "okay so", x: 3, y: 4, r: -4, size: "text-sm" },
-  { kind: "keep", line: 0, text: "let's move", x: 9, y: 17, r: -3 },
-  { kind: "wave", x: 22, y: 42, r: 4, w: 120 },
-  { kind: "filler", text: "so, um", x: 40, y: 5, r: 3, size: "text-xl" },
-  { kind: "filler", text: "uh", x: 27, y: 10, r: -8, size: "text-2xl" },
-  { kind: "keep", line: 1, text: "the release", x: 60, y: 12, r: 2 },
-  { kind: "filler", text: "um", x: 89, y: 6, r: 6, size: "text-2xl" },
-  { kind: "filler", text: "let's", x: 83, y: 25, r: -5, size: "text-base" },
-  { kind: "wave", x: 66, y: 29, r: -6, w: 90 },
-  { kind: "keep", line: 2, text: "to thursday", x: 33, y: 29, r: 4 },
-  { kind: "filler", text: "uh", x: 47, y: 21, r: 5, size: "text-base" },
-  { kind: "filler", text: "you know", x: 4, y: 40, r: 3, size: "text-lg" },
-  { kind: "filler", text: "like,", x: 52, y: 41, r: -4, size: "text-xl" },
-  { kind: "keep", line: 3, text: "and tell", x: 73, y: 45, r: -2 },
-  { kind: "filler", text: "so", x: 92, y: 60, r: 8, size: "text-xl" },
-  { kind: "keep", line: 4, text: "support", x: 15, y: 57, r: 5 },
-  { kind: "wave", x: 33, y: 58, r: 2, w: 140 },
-  { kind: "filler", text: "I mean", x: 80, y: 86, r: -3, size: "text-base" },
-  { kind: "keep", line: 5, text: "before noon", x: 67, y: 70, r: -4 },
-  { kind: "filler", text: "um, yeah", x: 5, y: 74, r: -6, size: "text-base" },
-  { kind: "filler", text: "the, the", x: 22, y: 86, r: 3, size: "text-lg" },
-  { kind: "wave", x: 77, y: 60, r: 7, w: 70 },
+  { kind: "filler", text: "okay so", x: 3, y: 4, size: "text-sm" },
+  { kind: "keep", line: 0, text: "let's move", x: 9, y: 17 },
+  { kind: "wave", x: 22, y: 42, w: 120 },
+  { kind: "filler", text: "so, um", x: 40, y: 5, size: "text-xl" },
+  { kind: "filler", text: "uh", x: 27, y: 10, size: "text-2xl" },
+  { kind: "keep", line: 1, text: "the release", x: 60, y: 12 },
+  { kind: "filler", text: "um", x: 89, y: 6, size: "text-2xl" },
+  { kind: "filler", text: "let's", x: 83, y: 25, size: "text-base" },
+  { kind: "wave", x: 66, y: 29, w: 90 },
+  { kind: "keep", line: 2, text: "to thursday", x: 33, y: 29 },
+  { kind: "filler", text: "uh", x: 47, y: 21, size: "text-base" },
+  { kind: "filler", text: "you know", x: 4, y: 40, size: "text-lg" },
+  { kind: "filler", text: "like,", x: 52, y: 41, size: "text-xl" },
+  { kind: "keep", line: 3, text: "and tell", x: 73, y: 45 },
+  { kind: "filler", text: "so", x: 92, y: 60, size: "text-xl" },
+  { kind: "keep", line: 4, text: "support", x: 15, y: 57 },
+  { kind: "wave", x: 33, y: 58, w: 140 },
+  { kind: "filler", text: "I mean", x: 80, y: 86, size: "text-base" },
+  { kind: "keep", line: 5, text: "before noon", x: 67, y: 70 },
+  { kind: "filler", text: "um, yeah", x: 5, y: 74, size: "text-base" },
+  { kind: "filler", text: "the, the", x: 22, y: 86, size: "text-lg" },
+  { kind: "wave", x: 77, y: 60, w: 70 },
 ];
 const FILLER_COUNT = FRAGMENTS.filter((f) => f.kind === "filler").length;
 
@@ -100,9 +100,10 @@ export function HoldToTalk() {
       id="how-it-works"
       aria-labelledby="hold-title"
       className="screen on-ink flex flex-col bg-ink text-sky"
-      style={{ paddingBottom: 0 }}
+      
     >
-      <div className="wrap grid gap-5 md:grid-cols-[1.35fr_1fr] md:items-end md:gap-10">
+      <div className="wrap flex flex-1 flex-col">
+      <div className="split gap-5 max-md:grid">
         <h2 id="hold-title" className="wf-h2">
           Hold to talk. <span className="text-amber-soft italic">Let go to write.</span>
         </h2>
@@ -115,7 +116,7 @@ export function HoldToTalk() {
         </div>
       </div>
 
-      <div className="relative mt-6 min-h-[440px] flex-1 overflow-hidden">
+      <div data-ui className="relative mt-6 min-h-[440px] flex-1">
         <LayoutGroup>
           {/* the noise */}
           <AnimatePresence>
@@ -129,7 +130,7 @@ export function HoldToTalk() {
                     className="absolute font-mono text-sm whitespace-nowrap text-sky sm:text-xl"
                     style={{ left: `${f.x}%`, top: `${f.y}%` }}
                     initial={false}
-                    animate={{ opacity: stirring ? 1 : 0.75, rotate: f.r, y: stirring ? [0, -3, 0] : 0 }}
+                    animate={{ opacity: stirring ? 1 : 0.75, y: stirring ? [0, -3, 0] : 0 }}
                     transition={{ y: stirring ? { duration: 1.4 + (i % 4) * 0.2, repeat: Infinity, ease: "easeInOut" } : { duration: 0.3 } }}
                   >
                     {f.text}
@@ -144,7 +145,7 @@ export function HoldToTalk() {
                     )}
                     style={{ left: `${f.x}%`, top: `${f.y}%` }}
                     initial={false}
-                    animate={{ opacity: stirring ? 0.95 : 0.45, rotate: f.r, scale: stirring ? 1.04 : 1, y: stirring ? [0, -5, 0] : 0 }}
+                    animate={{ opacity: stirring ? 0.95 : 0.45, scale: stirring ? 1.04 : 1, y: stirring ? [0, -5, 0] : 0 }}
                     exit={{ opacity: 0, scale: 0.9, filter: "blur(4px)", transition: { duration: 0.45 } }}
                     transition={{ y: stirring ? { duration: 1.1 + (i % 5) * 0.25, repeat: Infinity, ease: "easeInOut" } : { duration: 0.3 } }}
                   >
@@ -164,7 +165,7 @@ export function HoldToTalk() {
                     layoutId={`line-${i}`}
                     layout="position"
                     initial={{ opacity: 0 }}
-                    animate={{ opacity: 1, rotate: 0 }}
+                    animate={{ opacity: 1 }}
                     transition={{ type: "spring", stiffness: 140, damping: 20, mass: 0.9 }}
                   >
                     {word}
@@ -203,7 +204,7 @@ export function HoldToTalk() {
         </p>
 
         {/* the button: it sinks when pressed, a ring spreads from the finger, and it springs back */}
-        <div className="absolute bottom-6 left-1/2 flex -translate-x-1/2 flex-col items-center gap-3 sm:bottom-10">
+        <div className="absolute bottom-0 left-1/2 flex -translate-x-1/2 flex-col items-center gap-3">
           <button
             type="button"
             aria-pressed={phase === "listening"}
@@ -225,7 +226,7 @@ export function HoldToTalk() {
             }}
             onContextMenu={(e) => e.preventDefault()}
             className={cn(
-              "relative grid size-28 touch-none place-items-center overflow-hidden rounded-full bg-amber text-[#fff8ef] select-none sm:size-36",
+              "relative grid size-28 touch-none place-items-center overflow-hidden rounded-full focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-amber-soft bg-amber text-[#fff8ef] select-none sm:size-36",
               "shadow-[0_20px_50px_-12px_#000a,inset_0_1px_0_#ffffff30] transition-[transform,box-shadow] ease-[cubic-bezier(.22,1,.36,1)]",
               phase === "listening"
                 ? "scale-[.94] shadow-[0_8px_20px_-10px_#000a,inset_0_2px_6px_#0000003d] duration-100"
@@ -264,6 +265,7 @@ export function HoldToTalk() {
           </button>
           <span className="hidden font-mono text-[11px] text-[#aebfd2] sm:block">Keyboard: focus it and hold Space</span>
         </div>
+      </div>
       </div>
     </section>
   );

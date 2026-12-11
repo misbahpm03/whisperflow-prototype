@@ -35,7 +35,7 @@ function SlackMock({ text, typing, fieldRef }: MockProps) {
   return (
     <div className="flex h-[320px]">
       <aside className="hidden w-44 shrink-0 bg-[#1f3352] p-4 text-[13px] text-[#c9d6e6] sm:block">
-        <p className="mb-4 font-semibold text-sky">Northwind</p>
+        <p className="mb-4 font-semibold text-sky">Tinroof</p>
         {["eng", "design", "support"].map((c) => (
           <p key={c} className={cn("rounded-md px-2 py-1", c === "eng" && "bg-amber text-[#fff8ef]")}>
             # {c}
@@ -46,7 +46,7 @@ function SlackMock({ text, typing, fieldRef }: MockProps) {
         <p className="border-b border-line px-4 py-2.5 text-sm font-semibold text-ink"># eng</p>
         <div className="flex-1 space-y-4 overflow-hidden p-4 text-sm">
           {[
-            ["DK", "Dana Kim", "2:41 PM", "The auth fix is in review. It needs one more approval."],
+            ["MR", "Mehnaz R.", "2:41 PM", "The auth fix is in review. It needs one more approval."],
             ["RS", "Rafi S.", "2:44 PM", "Approved. Good to merge from my side."],
           ].map(([i, name, time, msg]) => (
             <div key={name} className="flex gap-3">
@@ -126,7 +126,7 @@ function MailMock({ text, typing, fieldRef }: MockProps) {
   return (
     <div className="h-[320px] text-sm text-ink">
       {[
-        ["To", "Dana Kim"],
+        ["To", "Mehnaz R."],
         ["Subject", "Auth fix"],
       ].map(([k, v]) => (
         <p key={k} className="flex gap-3 border-b border-line px-5 py-2.5">
@@ -135,7 +135,7 @@ function MailMock({ text, typing, fieldRef }: MockProps) {
         </p>
       ))}
       <div className="space-y-4 px-5 py-5 leading-relaxed">
-        <p>Hi Dana,</p>
+        <p>Hi Mehnaz,</p>
         <p ref={fieldRef as React.Ref<HTMLParagraphElement>} className="min-h-6">
           <Typed text={text} typing={typing} placeholder="" />
           {!text && !typing && <Cursor />}
@@ -217,7 +217,7 @@ export function LandsInApp() {
   const current = APPS.find((a) => a.id === app)!;
 
   return (
-    <div ref={wrapRef} className="relative grid gap-8 lg:grid-cols-[0.8fr_1.5fr] lg:gap-14">
+    <div ref={wrapRef} className="split relative gap-8 max-sm:contents max-md:grid">
       <div>
         <p className="wf-eyebrow mb-4 text-muted-foreground">Lands in your app</p>
         <h2 id="apps-title" className="wf-h2 text-ink">
@@ -237,7 +237,7 @@ export function LandsInApp() {
         </div>
       </div>
 
-      <div>
+      <div className="g2m-b">
         <div role="tablist" aria-label="Target app" className="mb-4 inline-flex gap-1 rounded-full bg-[#dde8f3] p-1">
           {APPS.map((a, i) => (
             <button

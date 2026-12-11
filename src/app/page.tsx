@@ -30,13 +30,13 @@ const NAV = [
 export default function Home() {
   return (
     <>
-      <a
-        href="#main"
-        className="sr-only z-[60] rounded-full bg-ink px-4 py-2 text-sky focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
-      >
-        Skip to content
-      </a>
-      <header className="fixed inset-x-0 top-0 z-50 h-[var(--nav)] border-b border-line bg-sky">
+      <header className="nav fixed inset-x-0 top-0 z-50 h-[var(--nav)] border-b border-line bg-sky">
+        <a
+          href="#main"
+          className="sr-only z-[60] rounded-full bg-ink px-4 py-2 text-sky focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+        >
+          Skip to content
+        </a>
         <div className="wrap flex h-full items-center justify-between">
           <Logo />
           <nav aria-label="Main" className="hidden items-center gap-8 text-[15px] text-muted-foreground md:flex">
@@ -59,16 +59,18 @@ export default function Home() {
           className="hero screen relative flex flex-col"
           style={{ paddingTop: "calc(var(--nav) + 48px)", paddingBottom: "var(--hpadb)" }}
         >
-          <div className="wrap grid content-start gap-6 md:grid-cols-[1.1fr_1fr] md:gap-12">
+          <div className="wrap">
+           <div className="hero-text">
+            <div className="split gap-6 max-md:grid">
             <div>
               <HeroHeadline />
               <p className="mt-5 max-w-md text-base leading-relaxed text-muted-foreground sm:mt-8 sm:text-xl">
                 Think out loud. Get clean text, or a prompt your agent can run.
               </p>
             </div>
-            <HeroTranscript className="md:mt-6" />
-          </div>
-          <div className="wrap mt-6 flex flex-col items-center gap-4 text-center sm:gap-6 md:mt-16">
+            <HeroTranscript />
+            </div>
+          <div className="relative mt-6 flex flex-col items-center gap-4 text-center sm:gap-6 md:mt-14">
             <WaveLine animated={false} className="pointer-events-none absolute inset-x-0 -top-8 h-16 opacity-60" />
             <p className="relative font-serif text-[1.75rem] tracking-tight text-ink italic sm:text-4xl">
               Your voice. <span className="text-amber">Our writing.</span>
@@ -82,10 +84,12 @@ export default function Home() {
               </a>
             </div>
           </div>
+           </div>
+          </div>
         </section>
 
         <HoldToTalk />
-        <section id="in-your-apps" aria-labelledby="apps-title" className="screen flex flex-col">
+        <section id="in-your-apps" aria-labelledby="apps-title" className="screen g2m flex flex-col">
           <div className="wrap flex flex-1 flex-col justify-between gap-6">
             <LandsInApp />
             {/* dealt moment: marquee-row. Rendered on the server so React never re-renders what the kit rewrites */}
@@ -103,25 +107,59 @@ export default function Home() {
         </section>
         <PromptMode />
         <WhatChanged />
+
+        {/* dealt moment: liquid-type on the privacy statement (server markup; the kit adds a filter while the pointer moves) */}
+        <section id="privacy" aria-labelledby="privacy-title" className="screen bg-surface">
+          <div className="wrap" data-moment="liquid-type" data-moment-opts='{"strength": 0.9}'>
+            <p className="wf-eyebrow mb-6 text-muted-foreground">Privacy</p>
+            <h2 id="privacy-title" className="mo-lt__type wf-statement font-serif text-ink">
+              Nothing kept in the cloud.
+            </h2>
+            {/* the page's amber line, drawn once more under the promise */}
+            <svg viewBox="0 0 1200 12" preserveAspectRatio="none" aria-hidden className="mt-10 block h-3 w-full overflow-visible">
+              <path d="M2 7 C 300 2, 600 11, 900 6 S 1150 5, 1198 7" fill="none" stroke="var(--wf-amber)" strokeWidth="2.5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            </svg>
+            <div className="split mt-10 gap-6 font-serif text-[28px] leading-snug text-ink max-md:grid sm:text-4xl">
+              <p>We never train on your words unless you opt in.</p>
+              <p>Your history stays on your device.</p>
+            </div>
+          </div>
+        </section>
         <Pricing />
       </main>
 
       <footer className="closing screen flex flex-col" aria-labelledby="cta-title">
-        <div className="wrap flex flex-1 flex-col justify-between gap-16">
-          <div>
-            <h2 id="cta-title" className="max-w-3xl font-serif text-[clamp(2.75rem,7vw,5.5rem)] leading-[0.98] tracking-[-0.03em] text-ink">
-              Try it with a <span className="text-amber italic">demo account.</span>
-            </h2>
-            <div className="mt-10 flex flex-col gap-6 sm:flex-row sm:items-center">
-              <Link href="/login" className={cn(buttonVariants({ size: "lg" }), "self-start")}>
+        <div className="wrap flex flex-1 flex-col justify-between gap-12">
+          <div className="split gap-10 max-md:grid">
+            <div>
+              <h2 id="cta-title" className="font-serif text-[clamp(2.75rem,6.4vw,5.25rem)] leading-[0.98] tracking-[-0.03em] text-ink">
+                Try it with a <span className="text-amber italic">demo account.</span>
+              </h2>
+              <Link href="/login" className={cn(buttonVariants({ size: "lg" }), "mt-10")}>
                 Try this out
               </Link>
-              <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
+            </div>
+            {/* the two demo accounts, from docs/prototype-scope.md section 2 */}
+            <div data-ui className="rounded-2xl bg-surface p-6 shadow-[0_24px_48px_-28px_#14233b40] ring-1 ring-line sm:p-8">
+              <p className="text-sm leading-relaxed text-muted-foreground">
                 The next page has two demo accounts: a Free user, and a Pro user who owns a team.
               </p>
+              <dl className="mt-6 space-y-5">
+                {[
+                  ["demo@whisperflow.app", "Free user", "The weekly word meter, the trial and upgrade, checkout and billing."],
+                  ["pro@whisperflow.app", "Pro user who owns a team", "Team admin: invites, roles, the shared dictionary and usage totals."],
+                ].map(([email, who, see]) => (
+                  <div key={email}>
+                    <dt className="font-mono text-[15px] text-ink">{email}</dt>
+                    <dd className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                      <span className="font-semibold text-ink">{who}.</span> {see}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
             </div>
           </div>
-          <div className="flex flex-col gap-6 border-t border-line pt-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
             <Logo />
             <ul className="flex flex-wrap gap-x-6 gap-y-2">
               {NAV.map((n) => (

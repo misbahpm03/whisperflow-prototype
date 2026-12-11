@@ -1,0 +1,27 @@
+[
+  {
+    "check": "copy-headings",
+    "target": "h2#hold-title",
+    "reason": "the client approved these section headings and asked that the copy not be rewritten"
+  },
+  {
+    "check": "copy-two-fragment",
+    "target": "copy x3: \"Voice dictation for d...\", \"Hold to talk. Let go ...\", \"Ramble at y...",
+    "reason": "the brief fixes 'Speak. We'll write it.' and the client chose 'Hold to talk. Let go to write.'; copy must not be rewritten"
+  },
+  {
+    "check": "container-edges",
+    "target": "p.relative.font-serif",
+    "reason": "the brief asks for 'Your voice. Our writing.' centred under both halves of the hero"
+  },
+  {
+    "check": "row-lines",
+    "target": "div.mo-mq__rail",
+    "reason": "the dealt marquee-row moment clips its moving rail by design; at rest on a phone it stands as a wrapped row"
+  },
+  {
+    "check": "bleed-one-side",
+    "target": "ul.mo-mq__track.mo-mq__clone",
+    "reason": "the marquee-row moment's own clone of the track, masked by its rail; the kit's markup, unedited"
+  }
+]

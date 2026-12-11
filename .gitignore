@@ -45,3 +45,5 @@ next-env.d.ts
 /.taste-skill/chrome-*
 /.taste-skill/audit
 /shots
+/.taste-skill/gate*
+/.taste-skill/build.json

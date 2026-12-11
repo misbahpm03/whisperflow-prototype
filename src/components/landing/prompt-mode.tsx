@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useInView } from "framer-motion";
+import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { Card } from "@/components/ui/card";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { cn } from "@/lib/utils";
@@ -64,15 +64,10 @@ const ROWS: { src: Src; label: string; body: React.ReactNode }[] = [
 
 export function PromptMode() {
   const reduce = useReducedMotion();
-  const ref = useRef<HTMLDivElement>(null);
-  const inView = useInView(ref, { amount: 0.4 });
-  const [shown, setShown] = useState(0);
+  // at rest the prompt is built; Replay builds it again
+  const [shown, setShown] = useState(ROWS.length);
   const [active, setActive] = useState<Src | null>(null);
   const [run, setRun] = useState(0);
-
-  useEffect(() => {
-    if (inView) setRun((r) => (r === 0 ? 1 : r));
-  }, [inView]);
 
   // Build the card one row at a time, lighting up the words each row came from.
   useEffect(() => {
@@ -94,54 +89,48 @@ export function PromptMode() {
   }, [run, reduce]);
 
   return (
-    <section id="prompt-mode" aria-labelledby="prompt-title" className="scroll-mt-16 border-y border-line bg-surface/60 py-28">
-      <div className="mx-auto max-w-5xl px-4 sm:px-8">
-        <div className="max-w-2xl">
-          <p className="mb-5 font-mono text-xs tracking-wide text-muted-foreground uppercase">Prompt Mode</p>
-          <h2 id="prompt-title" className="font-serif text-[clamp(2.25rem,4.5vw,3.5rem)] leading-[1.02] tracking-[-0.02em] text-ink">
+    <section id="prompt-mode" aria-labelledby="prompt-title" className="screen g2m bg-surface">
+      <div className="wrap">
+       <div className="split gap-8 max-sm:contents max-md:grid">
+        <div>
+          <p className="wf-eyebrow mb-4 text-muted-foreground">Prompt Mode</p>
+          <h2 id="prompt-title" className="wf-h2 text-ink">
             Ramble at your agent. It gets a clear prompt.
           </h2>
-          <p className="mt-6 text-lg leading-relaxed text-muted-foreground">
+          <p className="mt-5 leading-relaxed text-muted-foreground sm:text-lg">
             Hold the Prompt Mode hotkey in Cursor or any AI tool and talk the way you think. WhisperFlow sorts it into goal,
             context, constraints and steps. It adds nothing you did not say.
           </p>
+          <p className="wf-eyebrow mt-10 mb-3 text-[11px] text-muted-foreground">What you said</p>
+          <p className="border-t-2 border-amber pt-5 font-mono text-[14px] leading-7 text-ink sm:text-[17px] sm:leading-9">
+            {RAMBLE.map((r, i) => (
+              <span
+                key={i}
+                className={cn(
+                  "rounded-sm transition-colors duration-300",
+                  r.filler && "text-muted-foreground italic",
+                  r.src && active === r.src && "bg-amber-soft"
+                )}
+              >
+                {r.t}
+              </span>
+            ))}
+          </p>
         </div>
 
-        <div ref={ref} className="mt-14 grid items-start gap-6 md:grid-cols-[0.9fr_1.1fr] md:gap-10">
-          <div className="md:sticky md:top-28">
-            <p className="mb-3 font-mono text-[11px] tracking-wide text-muted-foreground uppercase">What you said</p>
-            <p className="border-l-2 border-amber pl-5 font-mono text-[15px] leading-8 text-ink">
-              {RAMBLE.map((r, i) => (
-                <span
-                  key={i}
-                  className={cn(
-                    "rounded-sm transition-colors duration-300",
-                    r.filler && "text-muted-foreground/70",
-                    r.src && active === r.src && "bg-amber-soft"
-                  )}
-                >
-                  {r.t}
-                </span>
-              ))}
-            </p>
-            <p className="mt-6 text-sm leading-relaxed text-muted-foreground">
-              &ldquo;Auth service file&rdquo; becomes <FileChip name="auth.service.ts" />, matched to a real file in your
-              project. The first time, Prompt Mode asks before it reads your editor and shows exactly what it sends.
-            </p>
-          </div>
-
-          <Card className="gap-0 py-0">
-            <div className="flex items-center justify-between border-b border-line px-6 py-3">
-              <span className="font-mono text-[11px] tracking-wide text-muted-foreground uppercase">Prompt preview</span>
+        <div className="g2m-b">
+          <Card data-ui className="gap-0 py-0">
+            <div className="flex items-center justify-between bg-[#e9f0f8] px-6 py-1">
+              <span className="wf-eyebrow text-[11px] text-muted-foreground">Prompt preview</span>
               <button
                 type="button"
                 onClick={() => setRun((r) => r + 1)}
-                className="rounded-full px-3 py-1 text-xs text-muted-foreground underline decoration-amber/50 underline-offset-4 hover:text-ink focus-visible:outline-2 focus-visible:outline-amber"
+                className="m-link min-h-11 px-1 text-sm text-ink"
               >
                 Replay
               </button>
             </div>
-            <dl className="min-h-[300px] divide-y divide-line">
+            <dl className="min-h-[300px]">
               <AnimatePresence initial={false}>
                 {ROWS.slice(0, shown).map((row) => (
                   <motion.div
@@ -155,22 +144,24 @@ export function PromptMode() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
                     className={cn(
-                      "grid gap-1 px-6 py-4 outline-none sm:grid-cols-[7.5rem_1fr] sm:gap-4",
-                      "transition-colors focus-visible:bg-amber-soft/20",
-                      active === row.src && "bg-amber-soft/20"
+                      "grid gap-1 px-6 py-4 sm:grid-cols-[7.5rem_1fr] sm:gap-4 sm:py-5",
+                      "transition-colors duration-150",
+                      active === row.src && "bg-amber-soft/25"
                     )}
                   >
-                    <dt className="font-mono text-xs tracking-wide text-amber uppercase sm:pt-1">{row.label}</dt>
+                    <dt className="wf-eyebrow text-amber sm:pt-1">{row.label}</dt>
                     <dd className="text-[15px] leading-relaxed text-ink">{row.body}</dd>
                   </motion.div>
                 ))}
               </AnimatePresence>
             </dl>
-            <p className="border-t border-line px-6 py-3 text-xs text-muted-foreground">
-              Hover or tab to a row to see which words it came from.
-            </p>
           </Card>
+          <p className="mt-5 text-sm leading-relaxed text-muted-foreground">
+            &ldquo;Auth service file&rdquo; becomes <FileChip name="auth.service.ts" />, matched to a real file in your
+            project. The first time, Prompt Mode asks before it reads your editor and shows exactly what it sends.
+          </p>
         </div>
+       </div>
       </div>
     </section>
   );

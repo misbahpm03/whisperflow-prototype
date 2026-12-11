@@ -25,20 +25,33 @@ const PLANS: { name: string; what: string; price: (b: Billing) => [string, strin
   },
 ];
 
+/** The Free plan's weekly meter: 2,000 words, with the 80% and 95% notices (LIM-01, LIM-03). It fills while its row is pointed at or focused. */
+function WordMeter() {
+  return (
+    <div data-ui className="mt-3 sm:mt-4" aria-hidden>
+      <div className="relative h-2 overflow-hidden rounded-full bg-[#ffffff1f]">
+        <span className="absolute inset-y-0 left-0 w-full origin-left scale-x-[0.12] rounded-full bg-amber-soft transition-transform duration-[900ms] ease-[cubic-bezier(.22,1,.36,1)] group-hover:scale-x-100 group-focus-visible:scale-x-100 motion-reduce:transition-none" />
+        <span className="absolute inset-y-0 left-[80%] w-px bg-ink" />
+        <span className="absolute inset-y-0 left-[95%] w-px bg-ink" />
+      </div>
+      <div className="relative mt-1.5 h-4 font-mono text-[11px] text-[#aebfd2]">
+        <span className="absolute left-0">0</span>
+        <span className="absolute left-[80%] -translate-x-1/2">80%</span>
+        <span className="absolute right-0">2,000</span>
+      </div>
+    </div>
+  );
+}
+
 export function Pricing() {
   const [billing, setBilling] = useState<Billing>("annual");
 
   return (
-    <section id="pricing" aria-labelledby="pricing-title" className="scroll-mt-16 bg-ink py-28 text-sky">
-      <div className="mx-auto max-w-5xl px-4 sm:px-8">
-        <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="mb-5 font-mono text-xs tracking-wide text-[#9fb2c8] uppercase">Pricing</p>
-            <h2 id="pricing-title" className="font-serif text-[clamp(2.25rem,4.5vw,3.5rem)] leading-[1.02] tracking-[-0.02em]">
-              Prices in plain numbers.
-            </h2>
-          </div>
-          <div role="group" aria-label="Billing period" className="inline-flex self-start rounded-full bg-[#1f3352] p-1 sm:self-auto">
+    <section id="pricing" aria-labelledby="pricing-title" className="screen on-ink bg-ink text-sky">
+      <div className="wrap">
+        <div className="mb-3 flex items-center justify-between gap-4">
+          <p className="wf-eyebrow text-[#aebfd2]">Pricing</p>
+          <div role="group" aria-label="Billing period" className="inline-flex rounded-full bg-[#1f3352] p-1">
             {(["monthly", "annual"] as Billing[]).map((b) => (
               <button
                 key={b}
@@ -46,8 +59,8 @@ export function Pricing() {
                 aria-pressed={billing === b}
                 onClick={() => setBilling(b)}
                 className={cn(
-                  "rounded-full px-4 py-1.5 text-sm font-medium capitalize transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-soft",
-                  billing === b ? "bg-sky text-ink" : "text-[#c9d6e6] hover:text-sky"
+                  "min-h-11 rounded-full px-5 text-sm font-medium capitalize transition-colors duration-150",
+                  billing === b ? "bg-sky text-ink" : "text-[#d3deeb] hover:text-sky"
                 )}
               >
                 {b}
@@ -55,27 +68,34 @@ export function Pricing() {
             ))}
           </div>
         </div>
+        <h2 id="pricing-title" className="wf-h2">
+          Prices in plain numbers.
+        </h2>
 
-        <ul className="mt-14 border-t border-[#ffffff26]">
+        <ul className="mt-2 sm:mt-8">
           {PLANS.map((p) => {
             const [amount, unit] = p.price(billing);
             return (
               <li
                 key={p.name}
-                className="grid gap-3 border-b border-[#ffffff26] py-8 sm:grid-cols-[8rem_1fr_auto] sm:items-baseline sm:gap-8"
+                tabIndex={p.name === "Free" ? 0 : undefined}
+                className="group grid grid-cols-[1fr_auto] items-baseline gap-x-4 gap-y-1.5 border-b border-[#ffffff26] py-4 outline-offset-4 sm:grid-cols-[8rem_1fr_auto] sm:gap-8 sm:py-7"
               >
-                <h3 className="font-serif text-3xl">{p.name}</h3>
-                <p className="max-w-md leading-relaxed text-[#c9d6e6]">{p.what}</p>
-                <p className="flex items-baseline gap-2 sm:justify-end">
-                  <span className="font-serif text-4xl text-amber-soft tabular-nums">{amount}</span>
-                  {unit && <span className="text-sm text-[#9fb2c8] sm:max-w-[13rem]">{unit}</span>}
+                <h3 className="col-start-1 row-start-1 font-serif text-2xl sm:text-3xl">{p.name}</h3>
+                <div className="col-span-2 row-start-2 max-w-md sm:col-span-1 sm:col-start-2 sm:row-start-1">
+                  <p className="text-[14px] leading-relaxed text-[#d3deeb] sm:text-base">{p.what}</p>
+                  {p.name === "Free" && <WordMeter />}
+                </div>
+                <p className="col-start-2 row-start-1 flex flex-col items-end gap-0 text-right sm:col-start-3 sm:flex-row sm:items-baseline sm:gap-2">
+                  <span className="font-serif text-3xl text-amber-soft tabular-nums sm:text-4xl">{amount}</span>
+                  {unit && <span className="max-w-[11rem] text-xs text-[#aebfd2] sm:max-w-none sm:text-sm">{unit}</span>}
                 </p>
               </li>
             );
           })}
         </ul>
 
-        <p className="mt-8 max-w-xl text-sm leading-relaxed text-[#9fb2c8]">
+        <p className="mt-4 max-w-xl text-[13px] leading-relaxed text-[#aebfd2] sm:mt-8 sm:text-sm">
           These prices are hypotheses we are still testing. In this prototype, checkout uses test cards and no money moves.
         </p>
       </div>

@@ -144,9 +144,7 @@ export function HeroTranscript({ className }: { className?: string }) {
 
   return (
     <div className={cn("relative", className)} data-enter-media>
-      {/* a second sheet behind, offset, for a layered-paper feel */}
-      <div aria-hidden className="absolute inset-0 translate-x-3 translate-y-3 rounded-2xl bg-surface/70 ring-1 ring-line" />
-      <Card className="relative gap-3 sm:gap-6 sm:py-8">
+      <Card data-ui className="relative gap-3 sm:gap-6 sm:py-8">
         <div className="flex items-center justify-between px-6 text-xs text-muted-foreground">
           <span className="flex items-center gap-2">
             <span
@@ -229,7 +227,7 @@ export function HeroTranscript({ className }: { className?: string }) {
             {phase === "settled" && (
               <motion.span
                 className="ml-auto"
-                initial={reduce ? false : { opacity: 0, y: 6, scale: 0.96 }}
+                initial={reduce || !started.current ? false : { opacity: 0, y: 6, scale: 0.96 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, transition: { duration: 0.15 } }}
                 transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
