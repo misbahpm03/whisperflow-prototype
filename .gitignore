@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# static export and design-checker output
+/out
+/.taste-skill/chrome-*
+/.taste-skill/audit
+/shots

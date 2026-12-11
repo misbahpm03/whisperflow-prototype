@@ -17,47 +17,64 @@ const NAV = [
   { href: "#pricing", label: "Pricing" },
 ];
 
+/*
+  design-taste plan · kind: software · page type software · site-kind software
+  deal: the client's own palette (sky, navy, oak-amber, light amber: the brief fixes it), Fraunces / Plus Jakarta Sans / JetBrains Mono
+  hero: split, typed h1 + live transcript (the one timed loop, with its pause disc)
+  moments (moments.mjs pick, seed 1a8ac1e1): marquee-row in #in-your-apps (the apps it types into), liquid-type in #privacy (the promise)
+  sections: hero 1 · how-it-works 1 · in-your-apps 1 · prompt-mode 1 · faithful-mode 1 · privacy 1 · pricing 1 · closing 1
+*/
 export default function Home() {
   return (
-    <div className="flex min-h-dvh flex-col overflow-x-clip">
+    <>
       <a
         href="#main"
-        className="sr-only z-50 rounded-full bg-ink px-4 py-2 text-sky focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+        className="sr-only z-[60] rounded-full bg-ink px-4 py-2 text-sky focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
       >
         Skip to content
       </a>
-      <header className="sticky top-0 z-30 border-b border-line bg-sky/90 backdrop-blur-md">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-4 sm:px-8">
+      <header className="fixed inset-x-0 top-0 z-50 h-[var(--nav)] border-b border-line bg-sky">
+        <div className="wrap flex h-full items-center justify-between">
           <Logo />
-          <nav aria-label="Main" className="hidden items-center gap-8 text-sm text-muted-foreground md:flex">
+          <nav aria-label="Main" className="hidden items-center gap-8 text-[15px] text-muted-foreground md:flex">
             {NAV.map((n) => (
-              <a key={n.href} href={n.href} className="rounded-sm transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber">
+              <a key={n.href} href={n.href} className="decoration-1 underline-offset-[10px] transition-colors hover:text-ink hover:underline">
                 {n.label}
               </a>
             ))}
           </nav>
-          <Link href="/login" className={cn(buttonVariants(), "h-10 px-5")}>
+          <Link href="/login" className={cn(buttonVariants({ variant: "quiet" }), "h-11 border-[color:var(--line-strong)] px-5")}>
             Try this out
           </Link>
         </div>
       </header>
 
-      <main id="main" className="flex-1">
-        <section aria-labelledby="hero-title" className="relative">
-          <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 pt-10 pb-12 sm:px-8 md:grid-cols-[1.15fr_1fr] md:gap-10 md:pt-20">
-            <HeroHeadline />
-            <HeroTranscript className="md:translate-y-6" />
+      <main id="main">
+        <section
+          aria-labelledby="hero-title"
+          data-enter
+          className="hero screen relative flex flex-col"
+          style={{ paddingTop: "calc(var(--nav) + 48px)", paddingBottom: "var(--hpadb)" }}
+        >
+          <div className="wrap grid content-start gap-6 md:grid-cols-[1.1fr_1fr] md:gap-12">
+            <div>
+              <HeroHeadline />
+              <p className="mt-5 max-w-md text-base leading-relaxed text-muted-foreground sm:mt-8 sm:text-xl">
+                Think out loud. Get clean text, or a prompt your agent can run.
+              </p>
+            </div>
+            <HeroTranscript className="md:mt-6" />
           </div>
-          <WaveLine className="-mt-4 h-24 sm:-mt-10 sm:h-32" />
-          <div className="relative mx-auto flex max-w-3xl flex-col items-center px-4 pt-2 pb-28 text-center sm:px-8">
-            <p className="font-serif text-3xl tracking-tight text-ink italic sm:text-4xl">
+          <div className="wrap mt-6 flex flex-col items-center gap-4 text-center sm:gap-6 md:mt-16">
+            <WaveLine animated={false} className="pointer-events-none absolute inset-x-0 -top-8 h-16 opacity-60" />
+            <p className="relative font-serif text-[1.75rem] tracking-tight text-ink italic sm:text-4xl">
               Your voice. <span className="text-amber">Our writing.</span>
             </p>
-            <div className="mt-8 flex flex-col items-center gap-5 sm:flex-row sm:gap-8">
+            <div className="relative flex flex-wrap items-center justify-center gap-x-8 gap-y-2">
               <Link href="/login" className={buttonVariants({ size: "lg" })}>
                 Try this out
               </Link>
-              <a href="#in-your-apps" className={buttonVariants({ variant: "link", size: "lg" })}>
+              <a href="#in-your-apps" className={cn(buttonVariants({ variant: "link", size: "lg" }), "h-auto px-0")}>
                 See it inside Slack &amp; Cursor
               </a>
             </div>
@@ -69,11 +86,12 @@ export default function Home() {
         <PromptMode />
         <WhatChanged />
         <Pricing />
+      </main>
 
-        <section aria-labelledby="cta-title" className="relative overflow-hidden pt-32 pb-40">
-          <WaveLine className="absolute bottom-0 left-0 h-28 opacity-70" />
-          <div className="relative mx-auto max-w-6xl px-4 sm:px-8">
-            <h2 id="cta-title" className="max-w-3xl font-serif text-[clamp(2.5rem,6vw,4.75rem)] leading-[1] tracking-[-0.025em] text-ink">
+      <footer className="closing screen flex flex-col" aria-labelledby="cta-title">
+        <div className="wrap flex flex-1 flex-col justify-between gap-16">
+          <div>
+            <h2 id="cta-title" className="max-w-3xl font-serif text-[clamp(2.75rem,7vw,5.5rem)] leading-[0.98] tracking-[-0.03em] text-ink">
               Try it with a <span className="text-amber italic">demo account.</span>
             </h2>
             <div className="mt-10 flex flex-col gap-6 sm:flex-row sm:items-center">
@@ -85,16 +103,26 @@ export default function Home() {
               </p>
             </div>
           </div>
-        </section>
-      </main>
-
-      <footer className="border-t border-line">
-        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <Logo />
-          <span>WhisperFlow prototype by Md Misbahul Islam, December 2026</span>
-          <span className="font-mono">Frontend only. Audio comes from sample clips.</span>
+          <div className="flex flex-col gap-6 border-t border-line pt-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+            <Logo />
+            <ul className="flex flex-wrap gap-x-6 gap-y-2">
+              {NAV.map((n) => (
+                <li key={n.href}>
+                  <a href={n.href} className="m-link hover:text-ink">
+                    {n.label}
+                  </a>
+                </li>
+              ))}
+              <li>
+                <Link href="/login" className="m-link hover:text-ink">
+                  Sign in
+                </Link>
+              </li>
+            </ul>
+            <p className="font-mono text-xs">Prototype by Md Misbahul Islam, December 2026. Frontend only.</p>
+          </div>
         </div>
       </footer>
-    </div>
+    </>
   );
 }

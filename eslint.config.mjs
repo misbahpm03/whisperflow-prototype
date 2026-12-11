@@ -20,6 +20,9 @@ const eslintConfig = [
       "next-env.d.ts",
       ".agents/**",
       ".claude/**",
+      "public/assets/**",
+      ".taste-skill/**",
+      "out/**",
     ],
   },
 ];

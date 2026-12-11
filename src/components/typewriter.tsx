@@ -7,7 +7,8 @@ import { cn } from "@/lib/utils";
 /** How many characters of `text` are visible, growing by one every `speed` ms. Reduced motion: all at once. */
 export function useTyped(text: string, speed: number, run = true) {
   const reduce = useReducedMotion();
-  const [count, setCount] = useState(0);
+  // the server renders the whole text, so the words read without script; the client restarts it
+  const [count, setCount] = useState(run ? text.length : 0);
 
   useEffect(() => {
     if (!run) return setCount(0);

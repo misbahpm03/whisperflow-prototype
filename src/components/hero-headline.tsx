@@ -1,31 +1,58 @@
 "use client";
 
-import { useReducedMotion } from "@/hooks/use-reduced-motion";
-import { useState } from "react";
 import { motion } from "framer-motion";
-import { Typewriter } from "@/components/typewriter";
+import { Cursor, useTyped } from "@/components/typewriter";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 
-/** Left side of the hero: a slow 80ms/char headline, then the subline. */
+const LEAD = "Speak.\nWe'll ";
+const MARK = "write it.";
+const TEXT = LEAD + MARK;
+
+/** The hero h1: the category line, then "Speak. We'll write it." typed slowly (80ms a letter), and a pen stroke under "write it.". */
 export function HeroHeadline() {
-  const [done, setDone] = useState(false);
   const reduce = useReducedMotion();
+  const count = useTyped(TEXT, 80);
+  const done = count >= TEXT.length;
+  const a = Math.min(count, LEAD.length);
+  const b = Math.max(0, count - LEAD.length);
 
   return (
-    <div>
-      <p className="mb-6 font-mono text-xs tracking-wide text-muted-foreground uppercase">
+    <h1
+      id="hero-title"
+      data-enter-whole
+      className="font-serif text-[clamp(3rem,7.6vw,6.5rem)] leading-[0.98] font-normal tracking-[-0.03em] text-ink"
+    >
+      <span className="mb-5 block font-mono sm:mb-7 text-xs leading-normal font-normal tracking-wide text-muted-foreground uppercase">
         Voice dictation for developers and PMs
-      </p>
-      <h1 id="hero-title" className="font-serif text-[clamp(3rem,8vw,5.75rem)] leading-[0.98] font-normal tracking-[-0.03em] whitespace-pre-line text-ink">
-        <Typewriter text={"Speak.\nWe'll write it."} speed={80} onDone={() => setDone(true)} />
-      </h1>
-      <motion.p
-        initial={{ opacity: 0, y: 8 }}
-        animate={done || reduce ? { opacity: 1, y: 0 } : { opacity: 0, y: 8 }}
-        transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-        className="mt-7 max-w-md text-lg leading-relaxed text-muted-foreground"
-      >
-        Think out loud. Get clean text, or a prompt your agent can run.
-      </motion.p>
-    </div>
+      </span>
+      <span className="sr-only">{TEXT}</span>
+      <span aria-hidden className="whitespace-pre-line">
+        {LEAD.slice(0, a)}
+        {!done && a < LEAD.length && <Cursor />}
+        <span className="invisible">{LEAD.slice(a)}</span>
+        <span className="relative inline-block">
+          {MARK.slice(0, b)}
+          {(done || b > 0) && <Cursor />}
+          <span className="invisible">{MARK.slice(b)}</span>
+          {/* the pen stroke: drawn once the line is typed */}
+          <svg
+            viewBox="0 0 300 24"
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute -bottom-[0.14em] left-0 h-[0.22em] w-[96%] overflow-visible"
+          >
+            <motion.path
+              d="M4 15 C 60 7, 120 19, 180 11 S 270 8, 296 13"
+              fill="none"
+              stroke="var(--wf-amber)"
+              strokeWidth="3.2"
+              strokeLinecap="round"
+              initial={false}
+              animate={{ pathLength: done ? 1 : 0, opacity: done ? 1 : 0 }}
+              transition={reduce ? { duration: 0 } : { pathLength: { duration: 0.7, ease: [0.22, 1, 0.36, 1] }, opacity: { duration: 0.1 } }}
+            />
+          </svg>
+        </span>
+      </span>
+    </h1>
   );
 }

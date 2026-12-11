@@ -34,6 +34,31 @@
   --input: var(--wf-line);
   --ring: var(--wf-amber);
   --radius: 0.875rem;
+
+  /* the design-taste kit's motion layer and moments (public/assets) read these names */
+  --bg: var(--wf-sky);
+  --ink: var(--wf-ink);
+  --action: var(--wf-amber);
+  --action-ink: #fff8ef;
+  --line: color-mix(in oklab, var(--wf-ink) 11%, transparent);
+  --line-strong: color-mix(in oklab, var(--wf-ink) 20%, transparent);
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --ease-enter: cubic-bezier(.22, 1, .36, 1);
+  --s-2: 8px;
+  --s-3: 16px;
+  --s-4: 24px;
+  --r-btn: 999px;
+  --t-lead: 20px;
+  --font-display: var(--font-fraunces), Georgia, serif;
+
+  /* the section box: one or two screens each (taste-skill layout-v4) */
+  --nav: 72px;
+  --padt: 120px;
+  --padb: 72px;
+  --hpadb: 48px;
+}
+@media (max-width: 639px) {
+  :root { --padt: 96px; --padb: 48px; --hpadb: 24px; }
 }
 
 @theme inline {
@@ -86,6 +111,7 @@
   html {
     color-scheme: light;
     scroll-behavior: smooth;
+    scroll-padding-top: 0;
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
@@ -94,6 +120,61 @@
     background: var(--wf-amber-soft);
   }
 }
+
+/* one content width for every section, so left and right edges line up */
+.wrap {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding-inline: 16px;
+}
+@media (min-width: 640px) { .wrap { padding-inline: 32px; } }
+
+/* every main > section and the closing footer is one or two screens tall */
+.screen {
+  position: relative;
+  height: calc(var(--h, 1) * 100svh);
+  padding-top: var(--padt);
+  padding-bottom: var(--padb);
+  overflow: hidden;
+}
+@media (max-width: 639px) {
+  .screen { height: auto; min-height: calc(var(--hm, var(--h, 1)) * 100lvh); }
+}
+
+/* focus: a 2px ring in the action colour, 2px off the control, no transition */
+:where(a, button, [tabindex]):focus-visible {
+  outline: 2px solid var(--wf-amber);
+  outline-offset: 2px;
+  transition: none;
+}
+.on-ink :where(a, button, [tabindex]):focus-visible { outline-color: var(--wf-amber-soft); }
+
+/* the kit's pause disc (system.css is not loaded; same numbers) */
+.loop-pause {
+  position: absolute; right: 12px; bottom: 12px; z-index: 6; display: grid; place-items: center;
+  width: 32px; height: 32px; margin: 0; padding: 0; border-radius: 50%; cursor: pointer;
+  border: 1px solid color-mix(in oklab, var(--ink) 16%, transparent); background: var(--bg); color: var(--ink);
+  box-shadow: 0 1px 2px rgb(0 0 0 / .12), 0 4px 12px -4px rgb(0 0 0 / .28);
+}
+.loop-pause::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; }
+.loop-pause svg { width: 14px; height: 14px; fill: currentColor; }
+@media (prefers-reduced-motion: reduce) { .loop-pause { display: none; } }
+.mo-mq { --muted: var(--wf-muted); }
+
+/* a changed word shows its raw original on hover or focus */
+.wf-raw { position: relative; cursor: help; }
+.wf-raw::after {
+  content: "said: " attr(data-raw);
+  position: absolute; left: 50%; bottom: calc(100% + 8px); translate: -50% 4px;
+  padding: 4px 8px; border-radius: 6px; white-space: nowrap;
+  font: 500 12px/1.4 var(--font-jetbrains), monospace; color: var(--wf-sky); background: var(--wf-ink);
+  opacity: 0; pointer-events: none;
+  transition: opacity 150ms var(--ease), translate 150ms var(--ease);
+}
+.wf-raw:is(:hover, :focus-visible)::after { opacity: 1; translate: -50% 0; }
 
 @keyframes wf-blink {
   0%, 49% { opacity: 1; }
