@@ -147,12 +147,13 @@
 @media (prefers-reduced-motion: reduce) { .wf-stroke { transition: none; } }
 
 /* every main > section and the closing footer is one or two screens tall */
+/* at least its screens; on a short window it grows instead of clipping into the next section */
 .screen {
   position: relative;
-  height: calc(var(--h, 1) * 100svh);
+  min-height: calc(var(--h, 1) * 100svh);
   padding-top: var(--padt);
   padding-bottom: var(--padb);
-  overflow: hidden;
+  overflow-x: clip;
 }
 @media (max-width: 639px) {
   .screen { height: auto; min-height: calc(var(--hm, var(--h, 1)) * 100lvh); }
