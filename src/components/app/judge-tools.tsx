@@ -1,0 +1,119 @@
+"use client";
+
+import { useRef } from "react";
+import { notify } from "@/lib/notify";
+import { useAppStore } from "@/lib/store";
+
+// The Judge tools drawer from docs/prototype-scope.md section 2. Buttons arrive with the steps that need them.
+const LATER = [
+  { label: "Jump to day 14 of the trial", step: 5 },
+  { label: "Go offline", step: 3 },
+  { label: "Fail the next renewal", step: 5 },
+  { label: "Add 250 words", step: 8 },
+];
+
+export function JudgeTools() {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const resetDemoData = useAppStore((s) => s.resetDemoData);
+
+  // the drawer is modal, so close it first: then the toast and its link can be reached
+  const closeThen = (fn: () => void) => {
+    dialog.current?.close();
+    fn();
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => dialog.current?.showModal()}
+        className="fixed bottom-4 left-4 z-40 flex min-h-11 items-center gap-2 rounded-full bg-ink px-4 text-sm font-medium text-sky shadow-[0_12px_24px_-12px_#14233b99]"
+      >
+        <svg viewBox="0 0 16 16" aria-hidden className="size-4">
+          <path d="M3 4h10M3 8h10M3 12h10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+          <circle cx="6" cy="4" r="1.6" fill="var(--wf-ink)" stroke="currentColor" />
+          <circle cx="10" cy="8" r="1.6" fill="var(--wf-ink)" stroke="currentColor" />
+          <circle cx="5" cy="12" r="1.6" fill="var(--wf-ink)" stroke="currentColor" />
+        </svg>
+        Judge tools
+      </button>
+
+      <dialog
+        ref={dialog}
+        aria-labelledby="judge-title"
+        className="wf-drawer m-0 h-dvh max-h-none w-[min(24rem,100vw)] max-w-none bg-surface p-0 text-ink"
+      >
+        <div className="flex h-full flex-col gap-6 p-6">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h2 id="judge-title" className="font-serif text-2xl">
+                Judge tools
+              </h2>
+              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                Reach the time-based and failure states without waiting for them.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => dialog.current?.close()}
+              className="grid size-11 shrink-0 place-items-center rounded-full border border-[var(--line-strong)]"
+              aria-label="Close Judge tools"
+            >
+              <svg viewBox="0 0 12 12" aria-hidden className="size-3">
+                <path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+              </svg>
+            </button>
+          </div>
+
+          <ul className="space-y-2">
+            {LATER.map((t) => (
+              <li key={t.label}>
+                <button
+                  type="button"
+                  disabled
+                  className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-dashed border-[var(--line-strong)] px-4 text-left text-sm text-muted-foreground"
+                >
+                  {t.label}
+                  <span className="font-mono text-[11px] whitespace-nowrap">Comes in step {t.step}</span>
+                </button>
+              </li>
+            ))}
+            <li>
+              <button
+                type="button"
+                onClick={() =>
+                  closeThen(() => {
+                    resetDemoData();
+                    notify.success("Demo data reset", {
+                      description: "Both accounts are back to the starting state. You are still signed in.",
+                    });
+                  })
+                }
+                className="flex min-h-12 w-full items-center rounded-xl bg-ink px-4 text-left text-sm font-medium text-sky"
+              >
+                Reset demo data
+              </button>
+            </li>
+          </ul>
+
+          <div className="border-t border-line pt-5">
+            <p className="text-sm text-muted-foreground">See how an error toast links to its help guide.</p>
+            <button
+              type="button"
+              onClick={() =>
+                closeThen(() =>
+                  notify.error("Your dictation did not paste", "pasting-fails", {
+                    description: "This is a sample error. Your words are safe in History.",
+                  })
+                )
+              }
+              className="mt-3 flex min-h-12 w-full items-center rounded-xl border border-[#8f1c15]/40 px-4 text-left text-sm font-medium text-[#8f1c15]"
+            >
+              Show a sample error
+            </button>
+          </div>
+        </div>
+      </dialog>
+    </>
+  );
+}

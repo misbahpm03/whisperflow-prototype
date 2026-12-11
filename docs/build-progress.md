@@ -1,0 +1,43 @@
+# WhisperFlow prototype: build progress
+
+Md Misbahul Islam · 12 December 2026
+
+The build order from `docs/prototype-scope.md`: the 8 core flows ship first in a thin version, then the 10 core features marked † are finished in two steps, then the stretch batches in the scope's order, then a final pass. Updated at the end of every step.
+
+The scope numbers the stretch batches 9 to 19. This list numbers them 11 to 21, because steps 9 and 10 here finish the † items.
+
+| Step | Flow | Feature IDs | Status |
+|---|---|---|---|
+| 1 | Login and app shell | PLT-01, ONB-01, NOT-01, SUP-01, ACC-01 | Done |
+| 2 | Dictation, Faithful diff and edit | CAP-01, CAP-02†, CAP-03, CAP-04, CAP-09, CAP-12, CAP-14, INS-01, INS-03, INS-04, OUT-01, OUT-02, OUT-03, OUT-04, SUP-03† | Not started |
+| 3 | History and recovery | HIS-01, HIS-02, HIS-03, HIS-04†, HIS-06, CAP-07, PLT-04 | Not started |
+| 4 | Prompt Mode | CMD-01, CMD-02, CMD-03, OUT-07, PRV-06 | Not started |
+| 5 | Billing with mock transactions | BIL-01, BIL-02, BIL-03, BIL-04†, BIL-05, BIL-06, BIL-08, BIL-10† | Not started |
+| 6 | Settings | SET-01, SET-02, SET-03, SET-04†, DIC-01, DIC-03†, PRV-01, PRV-03, PRV-04 | Not started |
+| 7 | Onboarding | ONB-02, ONB-03, ONB-04, ONB-05, ONB-06† | Not started |
+| 8 | Usage meter and team admin | LIM-01, LIM-02, LIM-03, LIM-04, TEM-01, TEM-02, TEM-03, TEM-04†, TEM-05†, ADM-01, ADM-02 | Not started |
+| 9 | Finish † items, part 1 | CAP-02, SUP-03, HIS-04, BIL-04, BIL-10 | Not started |
+| 10 | Finish † items, part 2 | SET-04, DIC-03, ONB-06, TEM-04, TEM-05 | Not started |
+| 11 | Stretch D: Privacy center | PRV-02, PRV-05, PRV-07, PRV-08, PRV-09, CAP-06 | Not started |
+| 12 | Stretch B: Smart output, insertion and reliability | OUT-05, OUT-06, OUT-08, INS-02, INS-05, INS-06, CAP-08 | Not started |
+| 13 | Stretch A: Prompt and Command Mode extras | CMD-04, CMD-05, CMD-06, CMD-07, CMD-08, INS-07 | Not started |
+| 14 | Stretch H: Integrations | INT-02, INT-03 | Not started |
+| 15 | Stretch C: Personalization and language | DIC-02, SET-05, HIS-05, CAP-10, CAP-11, ONB-07 | Not started |
+| 16 | Stretch F: Plan changes | BIL-07, BIL-11, BIL-12, LIM-06 | Not started |
+| 17 | Stretch J: Admin extras | ADM-03, ADM-05 | Not started |
+| 18 | Stretch I: Accessibility extras | ACC-02, ACC-03 | Not started |
+| 19 | Stretch E: Support and status | SUP-02, SUP-04 | Not started |
+| 20 | Stretch G: Notifications | NOT-02, NOT-03, NOT-04 | Not started |
+| 21 | Placeholder batch K: Platform pages | PLT-02, PLT-07, PLT-08, PLT-09 (placeholder pages, not counted as working) | Not started |
+| 22 | Final pass | All flows: keyboard pass, contrast, reduced motion, every Judge tools button, numbers check against the scope | Not started |
+
+## Step log
+
+### Step 1: Login and app shell (done)
+
+- `/login`: password sign-in for both demo accounts, clear errors, "Email me a sign-in link" with "Check your inbox" and "Open demo link". The demo accounts card shows both emails, the password and what each account shows.
+- App shell under `src/app/(app)/`: fixed top bar (logo, empty slot for the step 8 word meter, account menu with email, plan badge, Sign out), left nav with `aria-current`, Team only for pro@, sign-in guard, focus to the page h1 after a route change, skip link, landmarks.
+- Toasts (sonner, bottom right) through `notify.success`, `notify.info`, `notify.error`. Errors carry a "How to fix" link to their help guide.
+- `/help`: four guides as static pages (`/help/pasting-fails`, `/help/mic-is-silent`, `/help/permissions`, `/help/hotkey-blocked`) and a contact form that saves to localStorage.
+- Judge tools drawer: "Reset demo data" and "Show a sample error" work. The other four buttons say which step brings them.
+- State: one zustand store, saved under `wf:v1:<email>` and `wf:v1:session`, with a seed per account.

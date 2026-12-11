@@ -234,3 +234,10 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* app: the Judge tools drawer, a native <dialog> on the left edge */
+.wf-drawer { inset: 0 auto 0 0; border-right: 1px solid var(--line-strong); box-shadow: 24px 0 48px -24px #14233b59; }
+.wf-drawer::backdrop { background: rgb(20 35 59 / 0.35); }
+.wf-drawer[open] { animation: wf-drawer-in 240ms var(--ease-enter); }
+@keyframes wf-drawer-in { from { transform: translateX(-24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .wf-drawer[open] { animation: none; } }

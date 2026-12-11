@@ -1,0 +1,45 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ContactForm } from "@/components/app/contact-form";
+import { Card } from "@/components/ui/card";
+import { HELP_GUIDES } from "@/lib/mock/help";
+
+export const metadata: Metadata = { title: "Help · WhisperFlow" };
+
+export default function HelpPage() {
+  return (
+    <div className="max-w-5xl">
+      <h1 className="font-serif text-4xl text-ink">Help</h1>
+      <p className="mt-3 max-w-xl leading-relaxed text-muted-foreground">
+        Short guides for the four problems people hit most. Every error message links to the right one.
+      </p>
+
+      <div className="mt-8 grid gap-8 lg:grid-cols-2">
+        <section aria-labelledby="guides-title">
+          <h2 id="guides-title" className="wf-eyebrow text-muted-foreground">
+            Fix-it guides
+          </h2>
+          <ul className="mt-3 divide-y divide-line rounded-2xl bg-surface ring-1 ring-line">
+            {HELP_GUIDES.map((g) => (
+              <li key={g.slug}>
+                <Link href={`/help/${g.slug}`} className="block rounded-2xl px-5 py-4 hover:bg-[#e9f0f8]">
+                  <span className="font-medium text-ink">{g.title}</span>
+                  <span className="mt-1 block text-sm leading-relaxed text-muted-foreground">{g.summary}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section aria-labelledby="contact-title">
+          <h2 id="contact-title" className="wf-eyebrow text-muted-foreground">
+            Contact us
+          </h2>
+          <Card className="mt-3 px-5 py-5 sm:px-6">
+            <ContactForm />
+          </Card>
+        </section>
+      </div>
+    </div>
+  );
+}
