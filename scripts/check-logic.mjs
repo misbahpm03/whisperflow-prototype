@@ -38,6 +38,7 @@ import { priceFor } from "../src/lib/mock/regional.ts";
 import { effectiveSettings, withinRetention } from "../src/lib/policy.ts";
 import { applyScratch, voiceStop } from "../src/lib/voice-commands.ts";
 import { buildBundle, leaks, sanitize, reference } from "../src/lib/diagnostics.ts";
+import { dueEmails, planSig, summaryNumbers } from "../src/lib/emails.ts";
 import { comboFromEvent, hotkeyProblem, matchesHotkey } from "../src/lib/hotkeys.ts";
 
 const clip = (id) => CLIPS.find((c) => c.id === id);
@@ -614,6 +615,41 @@ assert.equal(matchesHotkey({ code: "KeyD", altKey: false, shiftKey: true, ctrlKe
   assert.deepEqual(leaks(withLast, hist.map((h) => h.final)), [hist[0].final], "ticking the box adds exactly the last dictation");
   assert.deepEqual(sanitize({ a: { email: "x@y.z", text: "hi", ok: 1 }, list: ["me@x.io", "fine"] }), { a: { ok: 1 }, list: ["[removed]", "fine"] });
   assert.match(reference(0.5), /^DX-\d{4}$/);
+}
+
+// emails and summaries (NOT-02, NOT-03)
+{
+  const t0 = new Date(2026, 11, 12, 12);
+  const seededAt = t0.toISOString();
+  const hist = seedHistory(t0);
+  let st = { email: "demo@whisperflow.app", billing: bill.FREE, history: hist, teamLines: [], seededAt, sentKeys: [], planSig: planSig(bill.FREE) };
+  const step = (billing, now) => {
+    const r = dueEmails({ ...st, billing }, now);
+    st = { ...st, billing, sentKeys: r.keys, planSig: r.planSig };
+    return r.emails.map((e) => e.type);
+  };
+  assert.deepEqual(step(bill.FREE, t0), ["welcome"]);
+  assert.deepEqual(step(bill.FREE, t0), [], "once only");
+  const trial = bill.startTrial(bill.FREE, t0);
+  assert.deepEqual(step(trial, t0), [], "starting a trial isn't a plan-change email");
+  const day14 = new Date(t0.getTime() + 14 * 864e5);
+  assert.deepEqual(step(trial, day14), ["trialEnding", "summary"], "jumping past day 11 sends both");
+  assert.deepEqual(step(trial, day14), []);
+  const paid = bill.checkout(trial, "pro_monthly", 1500, "Pro, monthly", 1, day14, { cents: 300, note: "VAT 20%" });
+  const e = dueEmails({ ...st, billing: paid }, day14);
+  assert.deepEqual(e.emails.map((x) => x.type), ["receipt", "planChanged"]);
+  const rows = Object.fromEntries(e.emails[0].body.rows);
+  assert.equal(rows["VAT 20%"], "$3.00");
+  assert.equal(rows.Total, "$18.00");
+  assert.match(rows.Invoice, /^WF-2026-\d{4}$/);
+  st = { ...st, billing: paid, sentKeys: e.keys, planSig: e.planSig };
+  const failed = bill.failNextRenewal(paid, day14);
+  assert.deepEqual(step(failed, day14), ["paymentFailed"]);
+  const n = summaryNumbers(hist, new Date(t0.getTime() - 7 * 864e5), t0);
+  assert.equal(n.minutes, Math.round(n.words / 40 - n.words / 150));
+  // seeded payments aren't receipts
+  const pro = bill.seedPro(t0);
+  assert.equal(dueEmails({ ...st, email: "pro@whisperflow.app", billing: pro, sentKeys: [], planSig: planSig(pro) }, t0).emails.map((x) => x.type).join(), "welcome");
 }
 
 console.log("check-logic: all passed");

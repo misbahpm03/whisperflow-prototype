@@ -4,6 +4,8 @@ import { useRef } from "react";
 import { useRouter } from "next/navigation";
 import { failNextRenewal, hasPro, teamStatus } from "@/lib/billing";
 import { addWords, weeklyWords } from "@/lib/usage";
+import { weeklySummary } from "@/lib/emails";
+import { useSendEmail } from "@/components/outbox/email-watch";
 import { now } from "@/lib/clock";
 import { cn } from "@/lib/utils";
 import { notify } from "@/lib/notify";
@@ -26,6 +28,7 @@ export function JudgeTools() {
   const setClockOffset = useAppStore((s) => s.setClockOffset);
   const updateBilling = useAppStore((s) => s.updateBilling);
   const updateUsage = useAppStore((s) => s.updateUsage);
+  const sendEmail = useSendEmail();
   const billingOf = () => {
     const st = useAppStore.getState();
     return st.session ? st.accounts[st.session]?.billing : null;
@@ -269,6 +272,25 @@ export function JudgeTools() {
               className="m-link min-h-11 text-sm text-ink"
             >
               Move 1 week ahead
+            </button>
+          </div>
+
+          {/* NOT-03 */}
+          <div className="border-t border-line pt-5">
+            <button
+              type="button"
+              onClick={() =>
+                closeThen(() => {
+                  const st = useAppStore.getState();
+                  const a = st.session ? st.accounts[st.session] : null;
+                  if (!a) return;
+                  if (a.settings.notify?.emails.summary === false) return notify.info("Summary emails are off", { description: "Turn them on in Settings, Notifications." });
+                  sendEmail([{ ...weeklySummary(a, now()), key: `weekly:${Date.now()}` }]);
+                })
+              }
+              className="m-link min-h-11 text-sm font-medium text-ink"
+            >
+              Send this week&apos;s summary
             </button>
           </div>
 

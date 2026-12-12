@@ -3,6 +3,13 @@
 import Link from "next/link";
 import { toast } from "sonner";
 import { findGuide, type HelpSlug } from "@/lib/mock/help";
+import { useAppStore, type ToastKind } from "@/lib/store";
+
+/** NOT-04: is this toast type on for the signed-in account? Error toasts don't go through here: they always show. */
+export function toastOn(kind: ToastKind) {
+  const { session, accounts } = useAppStore.getState();
+  return session ? (accounts[session]?.settings.notify?.toasts[kind] ?? true) : true;
+}
 
 // NOT-01: short notices. An error carries a "How to fix" link to its help guide (SUP-01).
 

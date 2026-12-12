@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { notify } from "@/lib/notify";
+import { notify, toastOn } from "@/lib/notify";
 import { isOnlineNow, speechOutageNow, useOnline, useSpeechOutage } from "@/lib/online";
 import { useAppStore } from "@/lib/store";
 
@@ -45,7 +45,7 @@ export function RetryQueue() {
         if (!isOnlineNow() || speechOutageNow()) break;
         if (attempt === 0) continue; // the first try after a reconnect fails: try again after the next wait
         set("retried");
-        notify.success(queued.length === 1 ? "Your saved dictation is in History" : `${queued.length} saved dictations are in History`, {
+        if (toastOn("retry")) notify.success(queued.length === 1 ? "Your saved dictation is in History" : `${queued.length} saved dictations are in History`, {
           description: "It went to History, not into the app you have open now.",
         });
         running.current = false;

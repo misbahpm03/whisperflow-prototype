@@ -27,7 +27,7 @@ The scope numbers the stretch batches 9 to 19. This list numbers them 11 to 21, 
 | 17 | Stretch J: Admin extras | ADM-03, ADM-05 | Done |
 | 18 | Stretch I: Accessibility extras | ACC-02, ACC-03 | Done |
 | 19 | Stretch E: Support and status | SUP-02, SUP-04 | Done |
-| 20 | Stretch G: Notifications | NOT-02, NOT-03, NOT-04 | Not started |
+| 20 | Stretch G: Notifications | NOT-02, NOT-03, NOT-04 | Done |
 | 21 | Placeholder batch K: Platform pages | PLT-02, PLT-07, PLT-08, PLT-09 (placeholder pages, not counted as working) | Not started |
 | 22 | Final pass | All flows: keyboard pass, contrast, reduced motion, every Judge tools button, numbers check against the scope | Not started |
 
@@ -258,3 +258,13 @@ Done: SUP-02, SUP-04.
 - Status page (SUP-04): public /status with Sign-in, Speech recognition, Clean-up, Billing and Website, each with its state in words and a 30-day bar (one past incident 12 days ago, with its note), from `src/lib/mock/status.ts`, plus a demo outage control. Both pages are linked from the landing page footer and from /help.
 - Outage banner (SUP-04): Judge tools "Speech provider outage" (also on /status). /status shows Speech recognition as Outage with an incident note; the app shell shows "Our speech provider is down. Your audio is kept on this device and will be sent when it's back."; dictations are saved as "Will retry" and not inserted; ending the outage retries them into History with the step 3 backoff. Offline wins: only one banner at a time.
 - The landing page footer gained the two links; the design gate passes again (the heading waiver was retargeted to the same group of headings, now reported under h2#prompt-title).
+
+### Step 20: Stretch G, notifications (done)
+
+Done: NOT-02, NOT-03, NOT-04.
+
+- Outbox: /outbox ("Outbox (demo)" in the nav after Help), labelled "Emails WhisperFlow would send. Nothing is really sent." A list of buttons (subject, date, unread dot) and the selected email rendered as a plain email with a heading. Saved per account; Reset demo data clears it.
+- Account emails (NOT-02), `src/lib/emails.ts` and `src/lib/mock/emails.ts`: one pure function, `dueEmails`, looks at the account (plan, trial, payments, team seat lines) and returns the emails now due; each event has a key, so it is sent once and never again on reload. Welcome on first sign-in; trial ends in 3 days and the trial summary from trial day 11 (Jump to day 14 sends both); payment failed with the grace end; a receipt for every payment, seat charge and upgrade with the amount, the tax line and the invoice number; plan changed on upgrade, scheduled downgrade, cancel, reactivate, refund and drop to Free. Payments that existed before sign-in don't send receipts. A toast "Email sent: <type>" opens the outbox.
+- Summaries (NOT-03): "Your first 11 days with WhisperFlow" with words dictated, minutes saved (words / 40 minus words / 150, in a footnote), prompts sent and meaning guard saves, then the plan choice. Judge tools "Send this week's summary" sends the weekly version for the last 7 days.
+- Notification settings (NOT-04): a Notifications tab with switches for the welcome, trial-ending and summary emails and for the inserted, saved to History, limit warning, retry and sent notices. Payment failed, receipts and plan changed show as locked on ("Billing emails always stay on"). Error notices always show. With limit warning notices off, the 80% and 95% warning shows on the page instead. Team policies don't cover notifications, so nothing changes there.
+- `npm run check:logic` covers the email sequence (once each, receipt tax and invoice number, trial day 11, seeded payments).

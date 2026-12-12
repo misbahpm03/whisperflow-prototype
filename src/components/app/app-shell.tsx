@@ -16,7 +16,8 @@ import { useOnline, useSpeechOutage } from "@/lib/online";
 import { notify } from "@/lib/notify";
 import { hasPro } from "@/lib/billing";
 import { useNow } from "@/lib/clock";
-import { UsageMeter, UsageWatch } from "@/components/usage/usage";
+import { LimitNotice, UsageMeter, UsageWatch } from "@/components/usage/usage";
+import { EmailWatch } from "@/components/outbox/email-watch";
 import { useAccount, useAppStore } from "@/lib/store";
 import { useHydrated } from "@/lib/store/hydration";
 import { cn } from "@/lib/utils";
@@ -30,6 +31,7 @@ const NAV = [
   { href: "/billing", label: "Plan and billing" },
   { href: "/team", label: "Team", teamOnly: true },
   { href: "/help", label: "Help" },
+  { href: "/outbox", label: "Outbox (demo)" },
   { href: "/integrations", label: "Integrations" },
 ];
 
@@ -144,6 +146,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
         <PastDueBanner />
         <FairUseNotice />
+        <LimitNotice />
         {children}
       </main>
       <RetryQueue />
@@ -154,6 +157,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <JudgeTools />
       <Toaster />
       <Announcer />
+      <EmailWatch />
       <MotionPrefs />
     </div>
   );

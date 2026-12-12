@@ -12,7 +12,7 @@ import { matchesHotkey, releasesHotkey } from "@/lib/hotkeys";
 import { COMMAND_CLIPS, CLIPS, FILE_CLIP, FILE_MAX_SECONDS, FILE_TYPES, findClip, findPromptClip, PROMPT_CLIPS, type Clip, type PromptClip } from "@/lib/mock/clips";
 import { PROMPT_TARGETS } from "@/lib/mock/targets";
 import { KNOWN_IDENTIFIERS, OPEN_FILE, SELECTION, WORKSPACE_FILES } from "@/lib/mock/workspace";
-import { notify } from "@/lib/notify";
+import { notify, toastOn } from "@/lib/notify";
 import { isOnlineNow, speechOutageNow } from "@/lib/online";
 import { buildPrompt } from "@/lib/prompt";
 import { isSilent } from "@/lib/silence";
@@ -322,11 +322,11 @@ export function DictateScreen() {
       } else if (outage) {
         setDoneText("Will retry");
         show("done", "Our speech provider is down. Saved on this device, will retry.", 2600);
-        notify.info("Saved, will retry", { description: "Our speech provider is down. Your dictation goes to History when it's back." });
+        if (toastOn("retry")) notify.info("Saved, will retry", { description: "Our speech provider is down. Your dictation goes to History when it's back." });
       } else if (offline) {
         setDoneText("Saved offline");
         show("done", "Offline, will retry. Your dictation is saved.", 2600);
-        notify.info("Offline, will retry", { description: "Your dictation is saved. It goes to History once you're back online." });
+        if (toastOn("retry")) notify.info("Offline, will retry", { description: "Your dictation is saved. It goes to History once you're back online." });
       } else if (target) {
         setLastInsert({ app: target, text: r.final, entryId });
         const how = typed ? "Typed as keystrokes" : "Inserted";
@@ -336,16 +336,19 @@ export function DictateScreen() {
           `${r.voiceStopped ? "Stopped by voice. " : ""}${limitNote}${how} into ${appLabel}.${wantSend ? (target === "terminal" ? " Sent: the agent is running it." : " Sent.") : ""}`,
           2600
         );
-        notify.success(atLimit ? "Stopped at the 5 minute limit. Nothing was cut." : wantSend ? `${how} and sent` : how, {
-          description: `Into the ${TARGETS.find((t) => t.id === target)?.field} in ${appLabel}.${typed ? " This app takes keystrokes, so the text was typed as one message." : ""}`,
-        });
+        // NOT-04: the inserted and sent toasts can be turned off; the 5 minute notice always shows
+        if (atLimit || toastOn(wantSend ? "sent" : "inserted"))
+          notify.success(atLimit ? "Stopped at the 5 minute limit. Nothing was cut." : wantSend ? `${how} and sent` : how, {
+            description: `Into the ${TARGETS.find((t) => t.id === target)?.field} in ${appLabel}.${typed ? " This app takes keystrokes, so the text was typed as one message." : ""}`,
+          });
       } else {
         setDoneText(r.voiceStopped ? "Stopped by voice" : "Saved to History");
         show("done", `${r.voiceStopped ? "Stopped by voice. " : ""}No text field in focus. Saved to History.`, 2600);
-        notify.info("Saved to History", {
-          description: mode === "file" ? "Your transcript is ready to copy." : "No text field had the cursor, so nothing was inserted.",
-          action: { label: "Copy", onClick: () => void copyText(r.final) },
-        });
+        if (toastOn("saved"))
+          notify.info("Saved to History", {
+            description: mode === "file" ? "Your transcript is ready to copy." : "No text field had the cursor, so nothing was inserted.",
+            action: { label: "Copy", onClick: () => void copyText(r.final) },
+          });
       }
     },
     [addHistory, show, insertAtCursor, sendField]

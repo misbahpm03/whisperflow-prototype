@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { hasPro, startTrial } from "@/lib/billing";
 import { now, useNow } from "@/lib/clock";
-import { notify } from "@/lib/notify";
+import { notify, toastOn } from "@/lib/notify";
 import { useAccount, useAppStore } from "@/lib/store";
 import { dueWarnings, FREE_LIMIT, nextReset, resetIn, thisWeek, weeklyWords } from "@/lib/usage";
 import { cn } from "@/lib/utils";
@@ -97,9 +97,11 @@ export function UsageWatch() {
     const due = dueWarnings(words, usage, clock);
     if (!due.length) return;
     const top = Math.max(...due);
-    notify.info(`You've used ${Math.round(top * 100)}% of this week's free words. ${fmt(left)} left.`, {
-      description: "Free words reset Monday. A dictation in progress always finishes.",
-    });
+    // NOT-04: with warning toasts off, LimitNotice shows the same warning on the page
+    if (toastOn("warnings"))
+      notify.info(`You've used ${Math.round(top * 100)}% of this week's free words. ${fmt(left)} left.`, {
+        description: "Free words reset Monday. A dictation in progress always finishes.",
+      });
     updateUsage((u) => {
       const w = thisWeek(u, now());
       return { ...w, warned: [...new Set([...w.warned, ...due])] };
@@ -109,6 +111,21 @@ export function UsageWatch() {
   }, [words, limited, usage, left, updateUsage]);
 
   return null;
+}
+
+/** NOT-04: the 80% and 95% warnings stay on the page when their toasts are off. */
+export function LimitNotice() {
+  const account = useAccount();
+  const { words, limited, left } = useWeekly();
+  const clock = useNow();
+  if (!account || !limited || account.settings.notify?.toasts.warnings !== false) return null;
+  const warned = thisWeek(account.usage, clock).warned;
+  if (!warned.length) return null;
+  return (
+    <p role="status" className="mb-6 rounded-2xl bg-[#f6e3c6] px-5 py-3 text-sm text-ink ring-1 ring-amber/40">
+      You&apos;ve used {Math.round((words / FREE_LIMIT) * 100)}% of this week&apos;s free words. {fmt(left)} left. Free words reset Monday.
+    </p>
+  );
 }
 
 /** LIM-04: shown on Dictate when a new dictation is tried at the limit. */

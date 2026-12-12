@@ -14,6 +14,8 @@ import type { Team } from "@/lib/team";
 import { seedTeam } from "@/lib/mock/team";
 import { seedDevices, type Device } from "@/lib/mock/devices";
 import { effectiveSettings } from "@/lib/policy";
+import { planSig } from "@/lib/emails";
+import type { EmailDraft } from "@/lib/mock/emails";
 import { seedIntegrations, type Integrations } from "@/lib/mock/integrations";
 import { emptyFields, type AppId } from "@/lib/mock/targets";
 
@@ -30,6 +32,8 @@ export type ContactMessage = {
   diagnostics?: Record<string, unknown>;
 };
 /** SUP-02: a sent diagnostics bundle and its reference */
+export type Email = EmailDraft & { id: string; at: string; read: boolean };
+export type ToastKind = "inserted" | "saved" | "warnings" | "retry" | "sent";
 export type DiagnosticsSent = { ref: string; at: string; attached: boolean; bundle: Record<string, unknown> };
 
 export type CheckoutFor = PlanId | "card" | "team_billing";
@@ -106,6 +110,8 @@ export type Settings = {
   training: boolean;
   /** PRV-04: app ids where WhisperFlow never records, reads context or inserts */
   neverListen: string[];
+  /** NOT-04: email and toast types; billing emails and error toasts can't be turned off */
+  notify: { emails: { welcome: boolean; trialEnding: boolean; summary: boolean }; toasts: Record<ToastKind, boolean> };
   /** ACC-02 display options; reduceMotion off means "follow the system setting" */
   a11y: { largeOverlay: boolean; reduceMotion: boolean; pillText: boolean };
   /** SET-05: US or UK English, for spelling and dates */
@@ -151,6 +157,8 @@ export type AccountState = {
   fairUseNotice: boolean;
   /** SUP-02 */
   diagnosticsSent: DiagnosticsSent[];
+  /** NOT-02, NOT-03: the demo outbox, the event keys already emailed, and the plan we last wrote about */
+  mail: { emails: Email[]; keys: string[]; planSig: string };
   /** DIC-02: "old to new" pairs the user said No to, so they aren't offered again */
   learnDismissed: string[];
   /** step 14: the mock team chat and issue tracker */
@@ -229,7 +237,7 @@ export function seedAccount(email: string): AccountState {
   if (!a) throw new Error(`not a demo account: ${email}`);
   const seededNow = new Date();
   const history = seedHistory(seededNow);
-  return {
+  const acc: AccountState = {
     email: a.email,
     plan: a.plan,
     role: a.role,
@@ -250,6 +258,7 @@ export function seedAccount(email: string): AccountState {
       audioDays: 7,
       spelling: "us",
       a11y: { largeOverlay: false, reduceMotion: false, pillText: false },
+      notify: { emails: { welcome: true, trialEnding: true, summary: true }, toasts: { inserted: true, saved: true, warnings: true, retry: true, sent: true } },
       translate: false,
       rules: { chat: { ...DEFAULT_RULE }, email: { ...DEFAULT_RULE }, code: { ...DEFAULT_RULE }, ai: { ...DEFAULT_RULE }, terminal: { ...DEFAULT_RULE }, page: { ...DEFAULT_RULE } },
     },
@@ -268,12 +277,15 @@ export function seedAccount(email: string): AccountState {
     audioClearedAt: null,
     learnDismissed: [],
     diagnosticsSent: [],
+    mail: { emails: [], keys: [], planSig: "" }, // planSig is set below, from the seeded plan
     fairUseNotice: false,
     devices: seedDevices(seededNow, a.plan === "pro" ? "Berlin" : "Dhaka"),
     // connected for pro@, not yet for demo@
     integrations: seedIntegrations(seededNow, a.plan === "pro"),
     seededAt: new Date().toISOString(),
   };
+  acc.mail.planSig = planSig(acc.billing);
+  return acc;
 }
 
 const seedAll = () => Object.fromEntries(ACCOUNTS.map((a) => [a.email, seedAccount(a.email)]));
@@ -446,6 +458,7 @@ export const useAppStore = create<Store>()(
                   behaviour: { ...seed.settings.behaviour, ...saved.settings?.behaviour },
                   rules: { ...seed.settings.rules, ...saved.settings?.rules },
                   a11y: { ...seed.settings.a11y, ...saved.settings?.a11y },
+                  notify: { ...seed.settings.notify, ...saved.settings?.notify },
                 },
                 // a save from before the Terminal target (step 12) gets its empty field
                 dictate: {
@@ -455,6 +468,7 @@ export const useAppStore = create<Store>()(
                   cursor: { ...seed.dictate.cursor, ...saved.dictate?.cursor },
                 },
                 billing: { ...seed.billing, ...saved.billing },
+                mail: saved.mail ?? { emails: [], keys: [], planSig: planSig({ ...seed.billing, ...saved.billing }) },
                 // a team saved before step 10 has no subscription or shared snippets: start it from the seed
                 team: saved.team === undefined ? seed.team : saved.team && !saved.team.sub ? seed.team : saved.team,
               }

@@ -9,6 +9,7 @@ import { MicPanel } from "@/components/settings/mic-panel";
 import { PrivacyPanel } from "@/components/settings/privacy-panel";
 import { RulesPanel } from "@/components/settings/rules-panel";
 import { A11yPanel } from "@/components/settings/a11y-panel";
+import { NotificationsPanel } from "@/components/settings/notifications-panel";
 import { SnippetsPanel } from "@/components/settings/snippets-panel";
 import { useAccount } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -21,6 +22,7 @@ const TABS = [
   { id: "rules", label: "Rules" },
   { id: "dictionary", label: "Dictionary" },
   { id: "privacy", label: "Privacy" },
+  { id: "notifications", label: "Notifications" },
   { id: "a11y", label: "Accessibility" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
@@ -92,6 +94,7 @@ export function SettingsScreen() {
         {tab === "app" && <AppPanel />}
         {tab === "rules" && <RulesPanel />}
         {tab === "a11y" && <A11yPanel />}
+        {tab === "notifications" && <NotificationsPanel />}
         {tab === "dictionary" && (
           <div className="space-y-6">
             <DictionaryPanel />
