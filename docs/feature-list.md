@@ -38,9 +38,9 @@ Without the helper, users can still dictate in the web app and copy the text (CA
 | PLT Platform and delivery | 9 | 6 | 2 | 1 | 5 | 2 | 15.5 |
 | ONB Onboarding | 7 | 6 | 1 | 0 | 4 | 7 | 5.5 |
 | CAP Core voice capture | 14 | 9 | 4 | 1 | 7 | 12 | 18 |
-| INS Text insertion and recovery | 7 | 5 | 2 | 0 | 5 | 7 | 6.5 |
+| INS Text insertion and recovery | 7 | 5 | 2 | 0 | 5 | 6 | 6.5 |
 | OUT Output and editing (Faithful Mode) | 8 | 5 | 3 | 0 | 3 | 8 | 10 |
-| CMD Commands and actions (Prompt Mode, Command Mode) | 8 | 3 | 5 | 0 | 2 | 8 | 14 |
+| CMD Commands and actions (Prompt Mode, Command Mode) | 8 | 3 | 5 | 0 | 2 | 2 | 14 |
 | HIS History | 7 | 4 | 2 | 1 | 4 | 6 | 7.5 |
 | DIC Dictionary and snippets | 3 | 1 | 2 | 0 | 1 | 3 | 3.5 |
 | SET Settings | 6 | 3 | 3 | 0 | 2 | 5 | 5 |
@@ -53,7 +53,7 @@ Without the helper, users can still dictate in the web app and copy the text (CA
 | ACC Accessibility | 3 | 0 | 2 | 1 | 0 | 3 | 3.5 |
 | ADM Admin and analytics | 5 | 1 | 3 | 1 | 1 | 4 | 5.5 |
 | SUP Support | 4 | 3 | 1 | 0 | 2 | 4 | 2 |
-| **Total** | **122** | **72** | **39** | **11** | **42** | **105** | **130** |
+| **Total** | **122** | **72** | **39** | **11** | **42** | **99** | **130** |
 
 ## Honest capacity check: is this too big for 4 engineers + 1 QA?
 
@@ -126,7 +126,7 @@ Without the helper, users can still dictate in the web app and copy the text (CA
 | INS-04 | **Nowhere to paste? Keep it** | If no text field is focused, the text goes to History with a 'Copy' toast instead of being lost. | All | P0 | MVP | S | HIS-01 | [R] 'Select a textbox first' failures are common in Wispr's help centre. | Dictate on desktop with no field; toast and History entry appear. | yes |
 | INS-05 | **Never type into password fields** | Detect secure fields and block insertion; show a toast. | All | P0 | MVP | S | PLT-02 | [J] Trust: a dictation landing in a password box is a privacy scare. | Password fields in browser and native apps are blocked. | yes |
 | INS-06 | **Hold a key to auto-send** | Hold Shift while finishing to press Enter right after insertion (send the prompt or message). | E, F | P1 | v1 | S | INS-01 | [R] Superwhisper offers it; engineers send prompts straight to agents. | Enter fires once after insert, not before. | yes |
-| INS-07 | **Undo last insertion** | One shortcut removes exactly the text just inserted. | All | P1 | Later | M | INS-01 | [R] One-tap undo of the AI edit is in Deliverable 1's top insights. | Undo in 10 apps; does not remove user's own typing. | yes |
+| INS-07 | **Undo last insertion** | One shortcut removes exactly the text just inserted. | All | P1 | Later | M | INS-01 | [R] One-tap undo of the AI edit is in Deliverable 1's top insights. | Undo in 10 apps; does not remove user's own typing. | no |
 
 ### OUT: Output and editing (Faithful Mode)
 
@@ -148,11 +148,11 @@ Without the helper, users can still dictate in the web app and copy the text (CA
 | CMD-01 | **Prompt Mode** | A separate hotkey turns a spoken brain-dump into a clear prompt (goal, context, constraints, steps) and inserts it into any AI tool. Optional preview with Edit/Insert. Edge: short dictation stays short; never adds requirements the user didn't say. | E | P0 | MVP | M | CAP-05, OUT-02 | [R] Deliverable 1 wedge: 'Talk to your agents'. Rambling dictation makes a poor prompt; each coding tool's own voice mode is locked to that tool. | 20 sample rambles: structure added, no invented requirements. | yes |
 | CMD-02 | **IDE extension for context** | VS Code and Cursor extension shares the open file name, selection and nearby symbols with Prompt Mode, only while the hotkey is held. | E | P0 | MVP | L | CMD-01 | [R] Deliverable 1 decision: IDE extension first for context. Wispr already tags files in Cursor. | Context only sent during hotkey; works with no folder open. | yes |
 | CMD-03 | **Voice file tagging** | Say 'in the auth service file' and get @auth.service.ts, matched to real files in the workspace. Edge: two files match, so pick the open one or ask. | E | P0 | v1 | M | CMD-02 | [R] Wispr has file tagging in Cursor; OS dictation can't do it. | Ambiguous names; files not in workspace are not invented. | yes |
-| CMD-04 | **Fallback context without the extension** | When no IDE extension is present, use Mac Accessibility to read the app name and selected text only. | E, F | P1 | v1 | M | CMD-01, PLT-02 | [R] Deliverable 1 decision: accessibility APIs as the fallback. | Context in apps without extension; nothing read when permission denied. | yes |
-| CMD-05 | **Prompt templates** | Built-in templates: bug report, refactor request, code review, PR description. Users can edit them. | E | P1 | v1 | S | CMD-01 | [J] Engineers repeat the same prompt shapes; speeds the habit. | Each template produces its sections. | yes |
-| CMD-06 | **Command Mode on selected text** | Select text, hold the command hotkey, say what to do ('shorten', 'make friendlier', 'translate to English'). The result replaces the selection; Cmd+Z in the app restores the original. | F, L | P1 | v1 | L | OUT-02, INS-01 | [R] Deliverable 1 'Next'. Wispr's version is experimental and off by default. | 20 commands on 5 apps; Cmd+Z restores original. | yes |
-| CMD-07 | **Reply by voice** | Select a message, say 'reply saying Thursday works', get a draft reply in place. Never sends by itself. | F | P1 | Later | M | CMD-06 | [R] Founders' job: clear inbox debt. Voice to action is the open lane. | Draft inserted, never sent automatically. | yes |
-| CMD-08 | **Confirm before anything is sent** | Any action that leaves the user's screen (post to Slack, create a ticket) shows a confirm card first. | F | P1 | Later | S | CMD-07 | [J] Trust: actions must never surprise users. | No action fires without confirm. | yes |
+| CMD-04 | **Fallback context without the extension** | When no IDE extension is present, use Mac Accessibility to read the app name and selected text only. | E, F | P1 | v1 | M | CMD-01, PLT-02 | [R] Deliverable 1 decision: accessibility APIs as the fallback. | Context in apps without extension; nothing read when permission denied. | no |
+| CMD-05 | **Prompt templates** | Built-in templates: bug report, refactor request, code review, PR description. Users can edit them. | E | P1 | v1 | S | CMD-01 | [J] Engineers repeat the same prompt shapes; speeds the habit. | Each template produces its sections. | no |
+| CMD-06 | **Command Mode on selected text** | Select text, hold the command hotkey, say what to do ('shorten', 'make friendlier', 'translate to English'). The result replaces the selection; Cmd+Z in the app restores the original. | F, L | P1 | v1 | L | OUT-02, INS-01 | [R] Deliverable 1 'Next'. Wispr's version is experimental and off by default. | 20 commands on 5 apps; Cmd+Z restores original. | no |
+| CMD-07 | **Reply by voice** | Select a message, say 'reply saying Thursday works', get a draft reply in place. Never sends by itself. | F | P1 | Later | M | CMD-06 | [R] Founders' job: clear inbox debt. Voice to action is the open lane. | Draft inserted, never sent automatically. | no |
+| CMD-08 | **Confirm before anything is sent** | Any action that leaves the user's screen (post to Slack, create a ticket) shows a confirm card first. | F | P1 | Later | S | CMD-07 | [J] Trust: actions must never surprise users. | No action fires without confirm. | no |
 
 ### HIS: History
 
@@ -303,7 +303,7 @@ PLT-07 Desktop helper for Windows, ONB-02 One-question role picker, ONB-04 Micro
 
 ## Prototype scope
 
-The prototype is a frontend-only Vercel app with mock data (kept in the browser) and a mock target-app panel that shows where text gets inserted. There is no backend. **105 of 122 features work** (real logic, or simulated with canned data), **4 are placeholder pages** ('coming soon': PLT-02, PLT-07, PLT-08, PLT-09) and **13 are not built**, because they need a real server, native code or infrastructure:
+The prototype is a frontend-only Vercel app with mock data (kept in the browser) and a mock target-app panel that shows where text gets inserted. There is no backend. **99 of 122 features work** (real logic, or simulated with canned data), **4 are placeholder pages** ('coming soon': PLT-02, PLT-07, PLT-08, PLT-09) and **13 are not built**, because they need a real server, native code or infrastructure:
 
 | ID | Feature | Why it is not built |
 |---|---|---|
@@ -322,6 +322,8 @@ The prototype is a frontend-only Vercel app with mock data (kept in the browser)
 | ADM-04 | Product analytics (no content) | Needs a hosted analytics tool and has nothing for a user to click. |
 
 The 8 core flows (login, onboarding, dictation with Faithful diff and edit, Prompt Mode, history and recovery, settings, billing with mock transactions, usage meter and team admin) ship first. Stretch batches are then added one at a time, in order. The full flow-by-flow table is in [docs/prototype-scope.md](prototype-scope.md).
+
+CMD-04 to CMD-08 and INS-07 were planned for the prototype but not built, so 19 features in all are not built.
 
 ## Deliberately not building
 
