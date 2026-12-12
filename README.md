@@ -3,7 +3,7 @@
 A frontend-only, clickable prototype of WhisperFlow, AI voice dictation for developers and PMs.
 Built by Md Misbahul Islam as a PM take-home, from `docs/prototype-scope.md` and `docs/feature-list.md`.
 
-Live URL: to be added
+Live URL: https://whisperflow-prototype.vercel.app/
 
 ## How to run
 
