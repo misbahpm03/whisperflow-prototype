@@ -19,6 +19,7 @@ import { splitSentences, findGuarded } from "@/lib/guard";
 import { didNotInsert, filterHistory, groupByDay, highlight, type Range } from "@/lib/history-search";
 import { TARGETS, targetLabel } from "@/lib/mock/targets";
 import { notify } from "@/lib/notify";
+import { useNow } from "@/lib/clock";
 import { isOnlineNow } from "@/lib/online";
 import { useAccount, useAppStore, type HistoryEntry } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -57,8 +58,9 @@ export function HistoryScreen() {
   const ids = { q: useId(), app: useId(), range: useId() };
 
   const missed = history.filter(didNotInsert).length;
-  const filtered = useMemo(() => filterHistory(history, { query, app, range, notInApp }), [history, query, app, range, notInApp]);
-  const groups = useMemo(() => groupByDay(filtered.slice(0, shown)), [filtered, shown]);
+  const clock = useNow();
+  const filtered = useMemo(() => filterHistory(history, { query, app, range, notInApp }, clock), [history, query, app, range, notInApp, clock]);
+  const groups = useMemo(() => groupByDay(filtered.slice(0, shown), clock), [filtered, shown, clock]);
   const filtering = !!query.trim() || app !== "all" || range !== "all" || notInApp;
 
   // status changes (retrying, retried) are read out

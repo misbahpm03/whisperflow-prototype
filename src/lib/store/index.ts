@@ -4,7 +4,9 @@ import { create } from "zustand";
 import { persist, type PersistStorage, type StorageValue } from "zustand/middleware";
 import type { Level } from "@/lib/dictation";
 import { ACCOUNTS, findAccount, type Plan, type Role } from "@/lib/mock/accounts";
+import { FREE, seedPro, type BillingState } from "@/lib/billing";
 import { seedHistory } from "@/lib/mock/history";
+import type { PlanId } from "@/lib/mock/plans";
 import { emptyFields, type AppId } from "@/lib/mock/targets";
 
 // One store, saved per account under "wf:v1:<email>" plus "wf:v1:session". Later steps add fields to AccountState.
@@ -47,16 +49,25 @@ export type AccountState = {
   overlay: { x: number; y: number } | null;
   history: HistoryEntry[];
   dictate: DictateState;
+  /** step 5: the plan state machine (src/lib/billing.ts) */
+  billing: BillingState;
   seededAt: string;
 };
 
 export const DEFAULT_HOTKEYS: Hotkeys = { record: "Alt+Space", pasteLast: "Alt+Shift+V", prompt: "Alt+P" };
 
-type Persisted = { session: string | null; accounts: Record<string, AccountState> };
+/** clockOffsetDays: the demo clock (Judge tools moves it); now() in src/lib/clock.ts adds it to the real time */
+type Persisted = { session: string | null; accounts: Record<string, AccountState>; clockOffsetDays: number };
 
 type Store = Persisted & {
   /** the Judge tools "Go offline" switch (not saved: a reload is back online) */
   demoOffline: boolean;
+  setClockOffset: (days: number) => void;
+  /** apply a billing step (a pure function of src/lib/billing.ts) to the signed-in account */
+  updateBilling: (fn: (b: BillingState) => BillingState) => void;
+  /** the checkout dialog, opened from /billing, the trial-end card or the past-due banner */
+  checkoutFor: PlanId | null;
+  openCheckout: (plan: PlanId | null) => void;
   setDemoOffline: (on: boolean) => void;
   setDictate: (fn: (d: DictateState) => Partial<DictateState>) => void;
   /** put text at the end of a Dictate field, as a dictation lands at the cursor (INS-01) */
@@ -76,6 +87,7 @@ type Store = Persisted & {
 
 const PREFIX = "wf:v1:";
 const SESSION_KEY = `${PREFIX}session`;
+const CLOCK_KEY = `${PREFIX}clock`;
 
 /** The starting state of one demo account. "Reset demo data" puts both back here. */
 export function seedAccount(email: string): AccountState {
@@ -90,6 +102,8 @@ export function seedAccount(email: string): AccountState {
     overlay: null,
     history: seedHistory(),
     dictate: { fields: emptyFields(), cursor: { chat: true, email: false, code: false, ai: false, page: false }, lastCursor: "chat" },
+    // demo@ is Free with the trial unused; pro@ is on Pro, billed annually, first paid 20 days ago
+    billing: a.plan === "pro" ? seedPro(new Date()) : { ...FREE },
     seededAt: new Date().toISOString(),
   };
 }
@@ -116,20 +130,23 @@ function write(key: string, value: unknown) {
 const storage: PersistStorage<Persisted> = {
   getItem: () => {
     const session = read<{ email: string | null }>(SESSION_KEY);
+    const clock = read<{ days: number }>(CLOCK_KEY);
     const accounts: Record<string, AccountState> = {};
     for (const a of ACCOUNTS) {
       const saved = read<AccountState>(PREFIX + a.email);
       if (saved) accounts[a.email] = saved;
     }
-    return { state: { session: session?.email ?? null, accounts }, version: 1 };
+    return { state: { session: session?.email ?? null, accounts, clockOffsetDays: clock?.days ?? 0 }, version: 1 };
   },
   setItem: (_name, value: StorageValue<Persisted>) => {
     write(SESSION_KEY, { email: value.state.session });
+    write(CLOCK_KEY, { days: value.state.clockOffsetDays });
     for (const [email, state] of Object.entries(value.state.accounts)) write(PREFIX + email, state);
   },
   removeItem: () => {
     try {
       localStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(CLOCK_KEY);
       for (const a of ACCOUNTS) localStorage.removeItem(PREFIX + a.email);
     } catch {
       /* nothing to remove */
@@ -169,13 +186,20 @@ export const useAppStore = create<Store>()(
           const have = new Set(a.history.map((h) => h.id));
           return { history: [...a.history, ...entries.filter((e) => !have.has(e.id))].sort((x, y) => y.at.localeCompare(x.at)) };
         }),
-      resetDemoData: () => set({ accounts: seedAll() }),
+      resetDemoData: () => set({ accounts: seedAll(), clockOffsetDays: 0, checkoutFor: null }),
+      clockOffsetDays: 0,
+      setClockOffset: (days) => set({ clockOffsetDays: days }),
+      updateBilling: (fn) => patchMe(set, get, (a) => ({ billing: fn(a.billing) })),
+      checkoutFor: null,
+      openCheckout: (plan) => set({ checkoutFor: plan }),
       setCleanupLevel: (level) => patchMe(set, get, (a) => ({ settings: { ...a.settings, cleanupLevel: level } })),
       setOverlay: (pos) => patchMe(set, get, () => ({ overlay: pos })),
       setPromptConsent: (c) => patchMe(set, get, (a) => ({ settings: { ...a.settings, promptConsent: c } })),
       addHistory: (e) => {
         const id = crypto.randomUUID();
-        patchMe(set, get, (a) => ({ history: [{ ...e, id, at: new Date().toISOString() }, ...a.history] }));
+        // stamped with the demo clock, so an entry made after a clock jump is still "Today"
+        const at = new Date(Date.now() + get().clockOffsetDays * 864e5).toISOString();
+        patchMe(set, get, (a) => ({ history: [{ ...e, id, at }, ...a.history] }));
         return id;
       },
       updateHistory: (id, patch) =>
@@ -194,7 +218,7 @@ export const useAppStore = create<Store>()(
       storage,
       // the server has no localStorage: hydrate on the client only, after the first render
       skipHydration: true,
-      partialize: (s) => ({ session: s.session, accounts: s.accounts }),
+      partialize: (s) => ({ session: s.session, accounts: s.accounts, clockOffsetDays: s.clockOffsetDays }),
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<Persisted>;
         // older saves lack later fields: lay each saved account over a fresh seed
@@ -210,7 +234,7 @@ export const useAppStore = create<Store>()(
               }
             : saved;
         }
-        return { ...current, session: p.session ?? null, accounts };
+        return { ...current, session: p.session ?? null, accounts, clockOffsetDays: p.clockOffsetDays ?? 0 };
       },
     }
   )

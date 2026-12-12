@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AccountMenu } from "@/components/app/account-menu";
 import { JudgeTools } from "@/components/app/judge-tools";
+import { BillingWatch, PastDueBanner, PlanBadge } from "@/components/billing/billing-chrome";
+import { CheckoutDialog } from "@/components/billing/checkout-dialog";
 import { RetryQueue } from "@/components/app/retry-queue";
 import { Logo } from "@/components/logo";
 import { Toaster } from "@/components/ui/sonner";
@@ -74,6 +76,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-3">
             {/* the weekly word meter (LIM-02) arrives in step 8 */}
             <div id="meter-slot" />
+            <PlanBadge />
             <AccountMenu />
           </div>
         </div>
@@ -108,9 +111,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             Offline. Recording still works, and we&apos;ll retry when you&apos;re back.
           </p>
         )}
+        <PastDueBanner />
         {children}
       </main>
       <RetryQueue />
+      <BillingWatch />
+      <CheckoutDialog />
 
       <JudgeTools />
       <Toaster />

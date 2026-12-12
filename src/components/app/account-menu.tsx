@@ -3,7 +3,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
-import { PLAN_LABEL } from "@/lib/mock/accounts";
+import { planName } from "@/lib/billing";
+import { useNow } from "@/lib/clock";
 import { useAccount, useAppStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
@@ -13,6 +14,7 @@ export function AccountMenu() {
   const signOut = useAppStore((s) => s.signOut);
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const clock = useNow();
   const panelId = useId();
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -66,8 +68,8 @@ export function AccountMenu() {
           <p className="wf-eyebrow text-[11px] text-muted-foreground">Signed in as</p>
           <p className="mt-1 truncate font-mono text-sm text-ink">{account.email}</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Badge variant={account.plan === "pro" ? "amber" : "outline"} className="h-6 px-2.5">
-              {PLAN_LABEL[account.plan]} plan
+            <Badge variant={planName(account.billing, clock) === "Free" ? "outline" : "amber"} className="h-6 px-2.5">
+              {planName(account.billing, clock)} plan
             </Badge>
             {account.role === "owner" && (
               <Badge variant="outline" className="h-6 px-2.5">

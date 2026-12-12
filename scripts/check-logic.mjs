@@ -13,6 +13,8 @@ import { WORKSPACE_FILES, OPEN_FILE, SELECTION, KNOWN_IDENTIFIERS } from "../src
 import { tagFiles, fileWords } from "../src/lib/file-match.ts";
 import { codeTerms } from "../src/lib/code-terms.ts";
 import { buildPrompt } from "../src/lib/prompt.ts";
+import * as bill from "../src/lib/billing.ts";
+import { luhn, validateCard, outcomeFor, TEST_CARDS } from "../src/lib/card.ts";
 
 const clip = (id) => CLIPS.find((c) => c.id === id);
 
@@ -104,5 +106,48 @@ const p2b = buildPrompt(PROMPT_CLIPS[1], { ...opts, context: null, choices: { "t
 assert.match(p2b.text, /^Goal: Find out why @auth-service\.ts returns a stale token\.$/m, "the other file, tagged cleanly");
 const p3 = buildPrompt(PROMPT_CLIPS[2], { ...opts, context: null });
 assert.equal(p3.text, "Goal: Rename `getUser` to `fetchUser` in @user.service.ts.", "the short ask stays one line");
+
+// billing state machine (BIL-02, BIL-03, BIL-05, BIL-06, BIL-08)
+const t0 = new Date("2026-12-12T12:00:00Z");
+const day = (n) => new Date(t0.getTime() + n * 864e5);
+let b = bill.startTrial(bill.FREE, t0);
+assert.equal(b.status, "trialing");
+assert.equal(bill.daysLeft(b.trialEnd, day(2)), 12, "12 days left on day 2");
+assert.equal(bill.startTrial(bill.dropToFree(b, "trial"), day(1)).status, "free", "one trial per account");
+assert.equal(bill.trialExpired(b, day(13)), false);
+assert.equal(bill.trialExpired(b, day(14)), true, "day 14 ends the trial");
+assert.equal(bill.hasPro(b, day(14)), false);
+b = bill.checkout(b, "pro_monthly", 1500, "Pro, monthly", 1, day(14));
+assert.equal(b.status, "active");
+assert.equal(b.payments.length, 1);
+assert.equal(bill.refundCheck(b, day(20)).ok, true, "6 days after the first payment");
+assert.equal(bill.refundCheck(b, day(29)).ok, false, "15 days after: outside the window");
+const refunded = bill.refund(b, day(20));
+assert.equal(refunded.status, "free");
+assert.equal(refunded.payments[0].kind, "refund");
+assert.equal(refunded.payments[0].cents, -1500);
+assert.equal(bill.refundCheck(bill.checkout(refunded, "pro_monthly", 1500, "Pro, monthly", 1, day(21)), day(22)).ok, false, "only one refund");
+const canceling = bill.cancel(b, "too expensive", "");
+assert.equal(canceling.status, "canceling");
+assert.equal(bill.reactivate(canceling).status, "active");
+assert.equal(bill.resolve(canceling, day(14 + 32)).status, "free", "cancel takes effect at period end");
+const due = bill.failNextRenewal(b, day(15));
+assert.equal(due.status, "past_due");
+assert.equal(bill.hasPro(due, day(16)), true, "Pro is kept during grace");
+assert.equal(bill.resolve(due, day(21)).status, "past_due");
+assert.equal(bill.resolve(due, day(22)).status, "free", "grace ends after 7 days");
+assert.equal(bill.resolve(due, day(22)).droppedBecause, "payment");
+assert.equal(bill.checkout(due, "pro_monthly", 1500, "Pro, monthly", 1, day(16)).status, "active", "a new card clears it");
+const pro = bill.seedPro(t0);
+assert.equal(bill.refundCheck(pro, t0).ok, false, "the Pro seed paid 20 days ago");
+
+// test cards (BIL-02)
+for (const c of TEST_CARDS) assert.ok(luhn(c.number), c.number);
+assert.equal(luhn("4242 4242 4242 4241"), false);
+assert.deepEqual(Object.keys(validateCard({ number: "4242424242424242", expiry: "12/30", cvc: "123", name: "Sam" }, t0)), []);
+assert.ok(validateCard({ number: "4242424242424242", expiry: "11/26", cvc: "123", name: "Sam" }, t0).expiry, "expired last month");
+assert.equal(validateCard({ number: "4242424242424242", expiry: "12/26", cvc: "123", name: "Sam" }, t0).expiry, undefined, "valid until the end of this month");
+assert.equal(outcomeFor("4000 0000 0000 0002"), "declined");
+assert.equal(outcomeFor("4000002760003184"), "3ds");
 
 console.log("check-logic: all passed");

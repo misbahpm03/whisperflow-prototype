@@ -2,7 +2,8 @@
 
 import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { PLAN_LABEL } from "@/lib/mock/accounts";
+import { planName } from "@/lib/billing";
+import { now } from "@/lib/clock";
 import { notify } from "@/lib/notify";
 import { useAccount, useAppStore } from "@/lib/store";
 
@@ -33,7 +34,7 @@ export function ContactForm() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!message.trim()) return setError("Write a message first.");
-    addContactMessage({ message: message.trim(), plan: account.plan, browser, appVersion: APP_VERSION });
+    addContactMessage({ message: message.trim(), plan: planName(account.billing, now()) === "Free" ? "free" : "pro", browser, appVersion: APP_VERSION });
     setMessage("");
     setError("");
     notify.success("Message sent", { description: "In this prototype it is saved in your browser. Nothing leaves your device." });
@@ -62,7 +63,7 @@ export function ContactForm() {
       <div id={ids.att} className="rounded-xl bg-sky px-4 py-3 text-sm text-ink">
         <p className="wf-eyebrow text-[11px] text-muted-foreground">Sent with your message</p>
         <ul className="mt-2 space-y-1">
-          <li>Plan: {PLAN_LABEL[account.plan]}</li>
+          <li>Plan: {planName(account.billing, now())}</li>
           <li>Browser: {browser}</li>
           <li>App version: {APP_VERSION}</li>
           <li className="font-medium">No dictated text and no audio.</li>

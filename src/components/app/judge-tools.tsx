@@ -1,6 +1,9 @@
 "use client";
 
 import { useRef } from "react";
+import { useRouter } from "next/navigation";
+import { failNextRenewal } from "@/lib/billing";
+import { now } from "@/lib/clock";
 import { cn } from "@/lib/utils";
 import { notify } from "@/lib/notify";
 import { useOnline } from "@/lib/online";
@@ -8,8 +11,6 @@ import { useAppStore } from "@/lib/store";
 
 // The Judge tools drawer from docs/prototype-scope.md section 2. Buttons arrive with the steps that need them.
 const LATER = [
-  { label: "Jump to day 14 of the trial", step: 5 },
-  { label: "Fail the next renewal", step: 5 },
   { label: "Add 250 words", step: 8 },
 ];
 
@@ -19,6 +20,36 @@ export function JudgeTools() {
   const demoOffline = useAppStore((s) => s.demoOffline);
   const setDemoOffline = useAppStore((s) => s.setDemoOffline);
   const online = useOnline();
+  const router = useRouter();
+  const clockDays = useAppStore((s) => s.clockOffsetDays);
+  const setClockOffset = useAppStore((s) => s.setClockOffset);
+  const updateBilling = useAppStore((s) => s.updateBilling);
+  const billingOf = () => {
+    const st = useAppStore.getState();
+    return st.session ? st.accounts[st.session]?.billing : null;
+  };
+
+  /** BIL-03: move the demo clock to the moment the trial ends. */
+  const jumpToTrialEnd = () => {
+    const b = billingOf();
+    if (b?.status !== "trialing" || !b.trialEnd) {
+      return notify.info("No trial running", { description: "Start the 14-day trial on Plan and billing first." });
+    }
+    const days = Math.max(0, Math.ceil((new Date(b.trialEnd).getTime() - now().getTime()) / 864e5));
+    setClockOffset(clockDays + days);
+    router.push("/billing");
+    notify.info("It's day 14 of the trial", { description: `The demo clock moved ${days} days ahead.` });
+  };
+
+  /** BIL-05: the next renewal fails and the grace period starts. */
+  const failRenewal = () => {
+    const b = billingOf();
+    if (b?.status !== "active" && b?.status !== "canceling") {
+      return notify.info("Needs a paid plan", { description: "Check out with a test card first, then fail the renewal." });
+    }
+    updateBilling((x) => failNextRenewal(x, now()));
+    notify.info("The renewal failed", { description: "You keep Pro while we retry for 7 days." });
+  };
 
   // the drawer is modal, so close it first: then the toast and its link can be reached
   const closeThen = (fn: () => void) => {
@@ -85,6 +116,15 @@ export function JudgeTools() {
             <li>
               <button
                 type="button"
+                onClick={() => closeThen(jumpToTrialEnd)}
+                className="flex min-h-12 w-full items-center rounded-xl border border-[var(--line-strong)] px-4 text-left text-sm font-medium text-ink"
+              >
+                Jump to day 14 of the trial
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
                 aria-pressed={demoOffline}
                 onClick={() =>
                   closeThen(() => {
@@ -105,6 +145,15 @@ export function JudgeTools() {
             <li>
               <button
                 type="button"
+                onClick={() => closeThen(failRenewal)}
+                className="flex min-h-12 w-full items-center rounded-xl border border-[var(--line-strong)] px-4 text-left text-sm font-medium text-ink"
+              >
+                Fail the next renewal
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
                 onClick={() =>
                   closeThen(() => {
                     resetDemoData();
@@ -119,6 +168,19 @@ export function JudgeTools() {
               </button>
             </li>
           </ul>
+
+          <div className="flex items-center justify-between gap-3 border-t border-line pt-5 text-sm">
+            <span className="text-muted-foreground">
+              Demo clock: <span className="font-mono text-ink">{clockDays === 0 ? "today" : `today + ${clockDays} days`}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => closeThen(() => setClockOffset(clockDays + 7))}
+              className="m-link min-h-11 text-sm text-ink"
+            >
+              Move 1 week ahead
+            </button>
+          </div>
 
           <div className="border-t border-line pt-5">
             <p className="text-sm text-muted-foreground">See how an error toast links to its help guide.</p>

@@ -70,6 +70,19 @@ export const HELP_GUIDES: HelpGuide[] = [
     ],
     refs: ["CAP-14", "CAP-09"],
   },
+  {
+    // added in step 5 for declined and failed payments (BIL-02, BIL-05)
+    slug: "card-declined",
+    title: "Your card was declined",
+    summary: "The payment didn't go through, so your plan didn't change.",
+    steps: [
+      "Check the card number, the expiry date and the 3 or 4 digits on the back.",
+      "Make sure the card has enough funds and allows online payments.",
+      "If your bank asks you to confirm, approve it in the bank's window or app.",
+      "Try another card. During a failed renewal you keep Pro for 7 days while we retry.",
+    ],
+    refs: ["BIL-02", "BIL-05"],
+  },
 ];
 
 export type HelpSlug = (typeof HELP_GUIDES)[number]["slug"];

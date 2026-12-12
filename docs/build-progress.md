@@ -12,7 +12,7 @@ The scope numbers the stretch batches 9 to 19. This list numbers them 11 to 21, 
 | 2 | Dictation, Faithful diff and edit | CAP-01, CAP-02†, CAP-03, CAP-04, CAP-09, CAP-12, CAP-14, INS-01, INS-03, INS-04, OUT-01, OUT-02, OUT-03, OUT-04, SUP-03† | Done (13 of 15; CAP-02 and SUP-03 come in step 9) |
 | 3 | History and recovery | HIS-01, HIS-02, HIS-03, HIS-04†, HIS-06, CAP-07, PLT-04 | Done (6 of 7; HIS-04 comes in step 9) |
 | 4 | Prompt Mode | CMD-01, CMD-02, CMD-03, OUT-07, PRV-06 | Done |
-| 5 | Billing with mock transactions | BIL-01, BIL-02, BIL-03, BIL-04†, BIL-05, BIL-06, BIL-08, BIL-10† | Not started |
+| 5 | Billing with mock transactions | BIL-01, BIL-02, BIL-03, BIL-04†, BIL-05, BIL-06, BIL-08, BIL-10† | Done (6 of 8; BIL-04 and BIL-10 come in step 9) |
 | 6 | Settings | SET-01, SET-02, SET-03, SET-04†, DIC-01, DIC-03†, PRV-01, PRV-03, PRV-04 | Not started |
 | 7 | Onboarding | ONB-02, ONB-03, ONB-04, ONB-05, ONB-06† | Not started |
 | 8 | Usage meter and team admin | LIM-01, LIM-02, LIM-03, LIM-04, TEM-01, TEM-02, TEM-03, TEM-04†, TEM-05†, ADM-01, ADM-02 | Not started |
@@ -85,3 +85,19 @@ Done: CMD-01, CMD-02, CMD-03, OUT-07, PRV-06.
 - Prompt preview with Goal, Context, Constraints and Steps, Edit, Insert and Copy. Insert puts the prompt once into the editor's agent chat box or the AI chat box and saves History mode "prompt". "What AI changed" shows the ramble with each section's source words lit on hover or focus, and every file tag and code term it made.
 - The Code editor target's field is now its agent chat box (it was a commit message box), with the open file and its selection shown above.
 - `npm run check:logic` covers file tagging, code terms and the three prompts.
+
+### Step 5: Billing with mock transactions (done)
+
+Done: BIL-01, BIL-02, BIL-03, BIL-05, BIL-06, BIL-08. Left for step 9: BIL-04 (billing portal) and BIL-10 (team seats).
+
+- Demo clock: an offset in days in the store (saved under `wf:v1:clock`) and `now()` in `src/lib/clock.ts`, used by every date check. Reset demo data sets it to 0. New history entries are stamped with the demo clock.
+- Plan state machine (`src/lib/billing.ts`), pure functions: startTrial, checkout, failNextRenewal, cancel, reactivate, refund, dropToFree, and resolve for what the clock causes (grace runs out, a cancel takes effect). demo@ starts on Free with the trial unused; pro@ on Pro, billed annually, first paid 20 days ago.
+- Plans (BIL-01): the landing page's three plans and copy, now in `src/lib/mock/plans.ts` and shared by both pages, with a Monthly / Annual switch, the current plan marked and the hypotheses note.
+- Trial (BIL-03): "Try Pro free for 14 days, no card needed", once per account. A countdown on /billing and a plan badge in the top bar. Judge tools "Jump to day 14 of the trial" moves the clock and opens the trial-end card: choose a plan or continue on Free, with nothing deleted and any dictation in progress finishing.
+- Checkout (BIL-02): a test-mode dialog with card number, expiry, CVC and name, real Luhn and expiry checks, inline announced errors, and the three test cards. The decline links to a new "Your card was declined" help guide; the 3-D Secure card opens a "Confirm with your bank" dialog with Approve and Fail.
+- Failed payment grace (BIL-05): Judge tools "Fail the next renewal" sets past due with 7 days of grace and a banner on every app page with "Update card". After the grace end the account moves to Free and keeps its data.
+- Cancel and come back (BIL-06): a one-question survey (4 reasons and an optional note), then "Pro until <date>" and Reactivate.
+- Refund (BIL-08): offered only within 14 days of the first payment, once, with a confirm dialog; otherwise the page says why.
+- Payments table with payments, failed renewals and refunds.
+- Judge tools also has "Move 1 week ahead" and a readout of the demo clock, so the grace end can be reached.
+- `npm run check:logic` covers the state machine and the card checks.

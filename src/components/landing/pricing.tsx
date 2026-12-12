@@ -1,29 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { PLANS, PRICES_NOTE, type Billing } from "@/lib/mock/plans";
 import { cn } from "@/lib/utils";
-
-// Plans and prices from docs/customer-profiles.md section 4 and docs/prototype-scope.md flow 5.
-// Every price there is a hypothesis to test.
-type Billing = "monthly" | "annual";
-
-const PLANS: { name: string; what: string; price: (b: Billing) => [string, string] }[] = [
-  {
-    name: "Free",
-    what: "2,000 words a week, with a live meter. A dictation in progress always finishes, even at the limit.",
-    price: () => ["$0", ""],
-  },
-  {
-    name: "Pro",
-    what: "No weekly word limit. Try it free for 14 days, no card needed.",
-    price: (b) => (b === "monthly" ? ["$15", "a month"] : ["$12", "a month, billed annually"]),
-  },
-  {
-    name: "Team",
-    what: "A shared team dictionary and snippets. Admins see usage totals, never anyone's text. New teams get 14 days free.",
-    price: () => ["$18", "per seat a month, billed annually"],
-  },
-];
 
 /** The Free plan's weekly meter: 2,000 words, with the 80% and 95% notices (LIM-01, LIM-03). It fills while its row is pointed at or focused. */
 function WordMeter() {
@@ -96,7 +75,7 @@ export function Pricing() {
         </ul>
 
         <p className="mt-4 max-w-xl text-[13px] leading-relaxed text-[#aebfd2] sm:mt-8 sm:text-sm">
-          These prices are hypotheses we are still testing. In this prototype, checkout uses test cards and no money moves.
+          {PRICES_NOTE}
         </p>
       </div>
     </section>
