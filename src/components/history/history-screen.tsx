@@ -63,6 +63,7 @@ export function HistoryScreen() {
   const ids = { q: useId(), app: useId(), range: useId() };
 
   const missed = history.filter(didNotInsert).length;
+  const audioDays = account?.settings.audioDays ?? 7;
   const clock = useNow();
   const filtered = useMemo(() => filterHistory(history, { query, app, range, notInApp }, clock), [history, query, app, range, notInApp, clock]);
   const groups = useMemo(() => groupByDay(filtered.slice(0, shown), clock), [filtered, shown, clock]);
@@ -254,8 +255,8 @@ export function HistoryScreen() {
                   {g.entries.map((h) => {
                     const t = time(h.at);
                     const open = openDiff === h.id;
-                    // HIS-04: audio is kept 7 days; after that only Copy and Insert (and Delete) are left
-                    const hasAudio = audioKept(h.at, clock);
+                    // HIS-04 with CAP-06: audio is kept for the chosen days; after that only Copy and Insert (and Delete) are left
+                    const hasAudio = audioKept(h.at, clock, audioDays, account?.audioClearedAt ?? null);
                     return (
                       <li key={h.id} className="overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
                         <div className="flex gap-3 px-4 py-4 sm:px-5">
@@ -292,7 +293,13 @@ export function HistoryScreen() {
                                 )
                               )}
                             </p>
-                            {!hasAudio && <p className="mt-2 text-sm text-muted-foreground">Audio deleted after 7 days. Text only.</p>}
+                            {!hasAudio && (
+                              <p className="mt-2 text-sm text-muted-foreground">
+                                {account?.audioClearedAt && new Date(h.at) <= new Date(account.audioClearedAt)
+                                  ? "Audio deleted. Text only."
+                                  : `Audio deleted after ${audioDays} ${audioDays === 1 ? "day" : "days"}. Text only.`}
+                              </p>
+                            )}
                             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
                               {[
                                 ...(hasAudio

@@ -9,6 +9,8 @@ import { WaveLine } from "@/components/wave-line";
 import { ACCOUNTS, DEMO_PASSWORD, findAccount } from "@/lib/mock/accounts";
 import { useAppStore } from "@/lib/store";
 import { useHydrated } from "@/lib/store/hydration";
+import { notify } from "@/lib/notify";
+import { Toaster } from "@/components/ui/sonner";
 import { cn } from "@/lib/utils";
 
 // ONB-01 in the prototype: fixed demo credentials, plus the magic-link option that shows "Check your inbox".
@@ -33,6 +35,14 @@ export function LoginScreen() {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const firstMode = useRef(true);
   const ids = { email: useId(), password: useId(), error: useId() };
+
+  // a message handed over on sign-out or account deletion (PRV-05, PRV-07)
+  const flash = useAppStore((s) => s.flash);
+  useEffect(() => {
+    if (!hydrated || !flash) return;
+    notify.success(flash);
+    useAppStore.getState().setFlash(null);
+  }, [hydrated, flash]);
 
   // already signed in: straight into the app
   useEffect(() => {
@@ -192,6 +202,7 @@ export function LoginScreen() {
           </section>
         </div>
       </main>
+      <Toaster />
     </div>
   );
 }

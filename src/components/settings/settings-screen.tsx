@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { AppPanel } from "@/components/settings/app-panel";
 import { DictionaryPanel } from "@/components/settings/dictionary-panel";
 import { HotkeysPanel } from "@/components/settings/hotkeys-panel";
@@ -94,7 +95,16 @@ export function SettingsScreen() {
             <SnippetsPanel />
           </div>
         )}
-        {tab === "privacy" && <PrivacyPanel />}
+        {tab === "privacy" && (
+          <div className="space-y-4">
+            {/* PRV-08: everything privacy in one place */}
+            <Link href="/settings/privacy" className="flex min-h-12 items-center justify-between gap-3 rounded-2xl bg-surface px-5 ring-1 ring-line">
+              <span className="font-medium text-ink">Open the Privacy center</span>
+              <span className="text-sm text-muted-foreground">Storage, audio, export, devices</span>
+            </Link>
+            <PrivacyPanel />
+          </div>
+        )}
       </div>
       <p aria-live="polite" className="sr-only">
         {say}

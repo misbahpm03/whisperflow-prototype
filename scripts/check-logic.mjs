@@ -26,6 +26,7 @@ import { SEED_SNIPPETS } from "../src/lib/mock/settings.ts";
 import { effectiveRule, ruleLine } from "../src/lib/rules.ts";
 import { addTeamBilling, invoices, newTeamSub, nextTeamInvoice, prorate, seatAdded, seatRemoved, taxIdProblem, teamStatus } from "../src/lib/billing.ts";
 import { leaveProblem, removeProblem, seats as seatCount, teamExtras } from "../src/lib/team.ts";
+import { toCsv, toMarkdown, exportName } from "../src/lib/export.ts";
 import { comboFromEvent, hotkeyProblem, matchesHotkey } from "../src/lib/hotkeys.ts";
 
 const clip = (id) => CLIPS.find((c) => c.id === id);
@@ -338,6 +339,23 @@ assert.equal(matchesHotkey({ code: "KeyD", altKey: false, shiftKey: true, ctrlKe
   assert.match(removeProblem("member", priya), /Only the owner and admins/);
   assert.match(removeProblem("admin", owner), /owner can't be removed/);
   assert.equal(removeProblem("admin", priya), null);
+}
+
+// privacy center (CAP-06, PRV-07)
+{
+  const t = new Date(2026, 11, 12, 12);
+  const at = (d) => new Date(t.getTime() - d * 864e5).toISOString();
+  assert.equal(audioKept(at(2), t, 1), false, "1 day: a 2-day-old entry has no audio");
+  assert.equal(audioKept(at(2), t, 7), true);
+  assert.equal(audioKept(at(20), t, 30), true);
+  assert.equal(audioKept(at(2), t, 30, at(1)), false, "deleted all audio after it was made");
+  assert.equal(audioKept(at(0.5), t, 30, at(1)), true, "made after the delete: kept");
+  const rows = [{ at: at(0), app: "email", mode: "dictation", words: 4, final: 'He said "hi", then\nleft' }];
+  const csv = toCsv(rows, (a) => (a === "email" ? "Email" : a));
+  assert.equal(csv.split("\r\n")[0], "date,app,mode,words,text");
+  assert.ok(csv.includes('"He said ""hi"", then\nleft"'), "quotes doubled, line break kept inside quotes");
+  assert.ok(toMarkdown(rows).startsWith("# WhisperFlow history\n\n1 entry"));
+  assert.equal(exportName("csv", t), "whisperflow-history-2026-12-12.csv");
 }
 
 console.log("check-logic: all passed");

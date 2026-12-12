@@ -12,6 +12,7 @@ import type { Replacement } from "@/lib/dictionary";
 import { seedUsage, type Usage } from "@/lib/usage";
 import type { Team } from "@/lib/team";
 import { seedTeam } from "@/lib/mock/team";
+import { seedDevices, type Device } from "@/lib/mock/devices";
 import { emptyFields, type AppId } from "@/lib/mock/targets";
 
 // One store, saved per account under "wf:v1:<email>" plus "wf:v1:session". Later steps add fields to AccountState.
@@ -85,6 +86,8 @@ export type Settings = {
   training: boolean;
   /** PRV-04: app ids where WhisperFlow never records, reads context or inserts */
   neverListen: string[];
+  /** CAP-06: days audio is kept on this device */
+  audioDays: 1 | 7 | 30;
   /** ONB-06: the VS Code or Cursor extension that gives Prompt Mode the open file */
   ideExtension: boolean;
   /** SET-04: per-app rules; the onboarding defaults stay the fallback */
@@ -114,6 +117,10 @@ export type AccountState = {
   onboardingDone: boolean;
   /** step 8: the weekly word counter's adjustment and warnings (LIM-01, LIM-03) */
   usage: Usage;
+  /** CAP-06: "Delete all saved audio now" was used at this time */
+  audioClearedAt: string | null;
+  /** PRV-09 */
+  devices: Device[];
   /** step 8: the team this account belongs to (pro@ owns "Tinroof"), null for none */
   team: Team | null;
   seededAt: string;
@@ -155,6 +162,10 @@ type Store = Persisted & {
   setSnippets: (fn: (s: AccountState["snippets"]) => AccountState["snippets"]) => void;
   addReport: (r: Omit<Report, "id" | "at">) => void;
   setOnboardingDone: (done: boolean) => void;
+  /** change any field of the signed-in account */
+  patchAccount: (fn: (a: AccountState) => Partial<AccountState>) => void;
+  /** PRV-05 and PRV-07: remove the signed-in account's local data and sign out; the next sign-in seeds it again */
+  wipeAndSignOut: () => void;
   updateUsage: (fn: (u: Usage) => Usage) => void;
   updateTeam: (fn: (t: Team | null) => Team | null) => void;
   setOverlay: (pos: { x: number; y: number } | null) => void;
@@ -190,6 +201,7 @@ export function seedAccount(email: string): AccountState {
       neverListen: [...SEED_NEVER_LISTEN],
       // pro@ already has the extension; demo@ adds it in onboarding
       ideExtension: a.plan === "pro",
+      audioDays: 7,
       rules: { chat: { ...DEFAULT_RULE }, email: { ...DEFAULT_RULE }, code: { ...DEFAULT_RULE }, ai: { ...DEFAULT_RULE }, page: { ...DEFAULT_RULE } },
     },
     snippets: SEED_SNIPPETS.map((x, i) => ({ ...x, id: `snip-${i + 1}` })),
@@ -204,6 +216,8 @@ export function seedAccount(email: string): AccountState {
     // demo@ starts at exactly 1,200 of 2,000 words this week
     usage: seedUsage(history, seededNow, a.plan === "free" ? 1200 : 0),
     team: a.role === "owner" ? seedTeam(seededNow) : null,
+    audioClearedAt: null,
+    devices: seedDevices(seededNow, a.plan === "pro" ? "Berlin" : "Dhaka"),
     seededAt: new Date().toISOString(),
   };
 }
@@ -242,6 +256,15 @@ const storage: PersistStorage<Persisted> = {
     write(SESSION_KEY, { email: value.state.session });
     write(CLOCK_KEY, { days: value.state.clockOffsetDays });
     for (const [email, state] of Object.entries(value.state.accounts)) write(PREFIX + email, state);
+    // a wiped account (PRV-05, PRV-07) leaves nothing behind on this device
+    for (const a of ACCOUNTS) {
+      if (value.state.accounts[a.email]) continue;
+      try {
+        localStorage.removeItem(PREFIX + a.email);
+      } catch {
+        /* nothing to remove */
+      }
+    }
   },
   removeItem: () => {
     try {
@@ -306,6 +329,14 @@ export const useAppStore = create<Store>()(
           history: a.history.map((h) => (h.id === r.entryId ? { ...h, reported: true } : h)),
         })),
       setOnboardingDone: (done) => patchMe(set, get, () => ({ onboardingDone: done })),
+      patchAccount: (fn) => patchMe(set, get, fn),
+      wipeAndSignOut: () => {
+        const { session, accounts } = get();
+        if (!session) return;
+        const rest = { ...accounts };
+        delete rest[session];
+        set({ session: null, accounts: rest });
+      },
       updateUsage: (fn) => patchMe(set, get, (a) => ({ usage: fn(a.usage) })),
       updateTeam: (fn) => patchMe(set, get, (a) => ({ team: fn(a.team) })),
       addHistory: (e) => {

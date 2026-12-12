@@ -1,19 +1,19 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { planName } from "@/lib/billing";
 import { useNow } from "@/lib/clock";
-import { useAccount, useAppStore } from "@/lib/store";
+import { useAccount } from "@/lib/store";
+import { SignOutDialog } from "@/components/app/sign-out-dialog";
 import { cn } from "@/lib/utils";
 
-/** The account button in the top bar: email, plan badge and Sign out. Escape or a click outside closes it. */
+/** The account button in the top bar: email, plan badge and Sign out (with a wipe warning). Escape or a click outside closes it. */
 export function AccountMenu() {
   const account = useAccount();
-  const signOut = useAppStore((s) => s.signOut);
-  const router = useRouter();
   const [open, setOpen] = useState(false);
+  // PRV-05: sign out warns first, because it wipes this device
+  const [confirm, setConfirm] = useState(false);
   const clock = useNow();
   const panelId = useId();
   const wrap = useRef<HTMLDivElement>(null);
@@ -80,8 +80,8 @@ export function AccountMenu() {
           <button
             type="button"
             onClick={() => {
-              signOut();
-              router.replace("/login");
+              setOpen(false);
+              setConfirm(true);
             }}
             className="mt-4 min-h-11 w-full rounded-full border border-[var(--line-strong)] text-sm font-medium text-ink hover:bg-sky"
           >
@@ -89,6 +89,7 @@ export function AccountMenu() {
           </button>
         </div>
       )}
+      <SignOutDialog open={confirm} onOpenChange={setConfirm} />
     </div>
   );
 }

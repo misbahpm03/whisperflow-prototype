@@ -18,7 +18,7 @@ The scope numbers the stretch batches 9 to 19. This list numbers them 11 to 21, 
 | 8 | Usage meter and team admin | LIM-01, LIM-02, LIM-03, LIM-04, TEM-01, TEM-02, TEM-03, TEM-04†, TEM-05†, ADM-01, ADM-02 | Done (TEM-04 and TEM-05 finished in step 10) |
 | 9 | Finish † items, part 1 | CAP-02, SUP-03, HIS-04, ONB-06, SET-04, DIC-03 | Done |
 | 10 | Finish † items, part 2 | BIL-04, BIL-10, TEM-04, TEM-05 | Done |
-| 11 | Stretch D: Privacy center | PRV-02, PRV-05, PRV-07, PRV-08, PRV-09, CAP-06 | Not started |
+| 11 | Stretch D: Privacy center | PRV-02, PRV-05, PRV-07, PRV-08, PRV-09, CAP-06 | Done |
 | 12 | Stretch B: Smart output, insertion and reliability | OUT-05, OUT-06, OUT-08, INS-02, INS-05, INS-06, CAP-08 | Not started |
 | 13 | Stretch A: Prompt and Command Mode extras | CMD-04, CMD-05, CMD-06, CMD-07, CMD-08, INS-07 | Not started |
 | 14 | Stretch H: Integrations | INT-02, INT-03 | Not started |
@@ -166,3 +166,15 @@ Done: BIL-04, BIL-10, TEM-04, TEM-05. With this step all 65 core features (steps
 - Shared terms (TEM-04): 5 terms and 2 snippets on /team, with add, edit and delete, and "Who can add" (everyone or admins only) for the owner and admins; members see a read-only list. Dictate applies them after personal ones (personal wins on a clash) and marks them "From your team". Settings, Dictionary lists them read-only with a "Team" label. New clip "Team terms".
 - Leaving (TEM-05): the owner and admins remove people from the members table with a confirm that says where they go (Free, or their own Pro), that their history stays on their device, and the seat credit at the next invoice (not a refund). A member leaves from "Leave the team"; the owner has to make someone else owner first.
 - `npm run check:logic` covers invoices, tax IDs, proration, the team trial, grace and pause, seat credits, shared terms and the leave rules.
+
+### Step 11: Stretch D, Privacy center (done)
+
+Done: PRV-02, PRV-05, PRV-07, PRV-08, PRV-09, CAP-06. The Privacy center is at /settings/privacy, linked from the Settings Privacy tab.
+
+- Privacy panel (PRV-08): "What is stored where" (text, audio and settings on this device, account and plan on our server, your words in the cloud never), then every privacy control. The training switch, never-listen list and Prompt Mode consent are the same component and store fields as the Settings Privacy tab, so there is one source of truth. Data receipts link to History and Dictate.
+- Nothing kept in the cloud (PRV-02): the landing page's words, the two zero-retention providers with their region, marked "Simulated: a policy, not something the browser can prove."
+- Audio safety buffer (CAP-06): keep audio for 1, 7 (default) or 30 days, and "Delete all saved audio now". History follows the setting: entries without audio say "Audio deleted" and lose Re-run, What AI changed and Report (the step 9 rule, now driven by the setting). The page shows how many entries still have audio.
+- Encrypted on this device (PRV-05): marked simulated. Sign out, from the account menu or here, now warns "Signing out deletes your history and saved audio from this device." Confirm removes the account's local data and signs out; the next sign-in seeds it again. Cancel stays signed in.
+- Export and delete (PRV-07): real Markdown and CSV downloads built from the store (date, app, mode, words, final text) with a dated file name. Delete my account asks you to type DELETE, says server data goes within 30 days and local data now, then signs out with a toast on /login; the demo account comes back seeded on the next sign-in.
+- Signed-in devices (PRV-09): this browser (marked "This device", not removable here), a work laptop and a phone with city and last active. Sign out one, or all others with a confirm.
+- `npm run check:logic` covers the audio rule and the Markdown and CSV export.
