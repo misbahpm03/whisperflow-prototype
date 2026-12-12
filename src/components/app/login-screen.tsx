@@ -17,6 +17,9 @@ type Mode = "password" | "link" | "inbox";
 const field =
   "h-12 w-full rounded-xl border border-[var(--line-strong)] bg-[#fbfdff] px-4 text-base text-ink placeholder:text-muted-foreground aria-invalid:border-[#8f1c15]";
 
+// step 7: a first sign-in goes to onboarding
+const landing = (email: string) => (useAppStore.getState().accounts[email]?.onboardingDone ? "/dictate" : "/welcome");
+
 export function LoginScreen() {
   const router = useRouter();
   const hydrated = useHydrated();
@@ -33,7 +36,7 @@ export function LoginScreen() {
 
   // already signed in: straight into the app
   useEffect(() => {
-    if (hydrated && session) router.replace("/dictate");
+    if (hydrated && session) router.replace(landing(session));
   }, [hydrated, session, router]);
 
   // each state change moves focus to its heading, so a keyboard or screen reader user knows where they are
@@ -54,7 +57,7 @@ export function LoginScreen() {
     if (!account) return setError({ field: "email", text: "We don't know this email. Use one of the demo accounts on this page." });
     if (password !== DEMO_PASSWORD) return setError({ field: "password", text: "That password is wrong. Both demo accounts use the password on this page." });
     signIn(account.email);
-    router.push("/dictate");
+    router.push(landing(account.email));
   };
 
   const submitLink = (e: React.FormEvent) => {
@@ -66,7 +69,7 @@ export function LoginScreen() {
 
   const openDemoLink = () => {
     const account = findAccount(email);
-    if (account && signIn(account.email)) router.push("/dictate");
+    if (account && signIn(account.email)) router.push(landing(account.email));
   };
 
   const fill = (address: string) => {

@@ -11,7 +11,8 @@ import { RetryQueue } from "@/components/app/retry-queue";
 import { Logo } from "@/components/logo";
 import { Toaster } from "@/components/ui/sonner";
 import { useOnline } from "@/lib/online";
-import { useAccount } from "@/lib/store";
+import { notify } from "@/lib/notify";
+import { useAccount, useAppStore } from "@/lib/store";
 import { useHydrated } from "@/lib/store/hydration";
 import { cn } from "@/lib/utils";
 
@@ -38,6 +39,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (hydrated && !account) router.replace("/login");
   }, [hydrated, account, router]);
+
+  // a toast handed over from a page outside the shell (onboarding)
+  const flash = useAppStore((s) => s.flash);
+  const setFlash = useAppStore((s) => s.setFlash);
+  useEffect(() => {
+    if (!hydrated || !account || !flash) return;
+    notify.success(flash);
+    setFlash(null);
+  }, [hydrated, account, flash, setFlash]);
 
   // after a route change, focus moves to the new page's h1 (the first load keeps the skip link first)
   useEffect(() => {

@@ -14,7 +14,7 @@ The scope numbers the stretch batches 9 to 19. This list numbers them 11 to 21, 
 | 4 | Prompt Mode | CMD-01, CMD-02, CMD-03, OUT-07, PRV-06 | Done |
 | 5 | Billing with mock transactions | BIL-01, BIL-02, BIL-03, BIL-04†, BIL-05, BIL-06, BIL-08, BIL-10† | Done (6 of 8; BIL-04 and BIL-10 come in step 9) |
 | 6 | Settings | SET-01, SET-02, SET-03, SET-04†, DIC-01, DIC-03†, PRV-01, PRV-03, PRV-04 | Done (7 of 9; SET-04 and DIC-03 come later) |
-| 7 | Onboarding | ONB-02, ONB-03, ONB-04, ONB-05, ONB-06† | Not started |
+| 7 | Onboarding | ONB-02, ONB-03, ONB-04, ONB-05, ONB-06† | Done (4 of 5; ONB-06 comes later) |
 | 8 | Usage meter and team admin | LIM-01, LIM-02, LIM-03, LIM-04, TEM-01, TEM-02, TEM-03, TEM-04†, TEM-05†, ADM-01, ADM-02 | Not started |
 | 9 | Finish † items, part 1 | CAP-02, SUP-03, HIS-04, BIL-04, BIL-10 | Not started |
 | 10 | Finish † items, part 2 | SET-04, DIC-03, ONB-06, TEM-04, TEM-05 | Not started |
@@ -114,3 +114,14 @@ Done: SET-01, SET-02, SET-03, DIC-01, PRV-01, PRV-03, PRV-04. Left for later: SE
 - Privacy: the training switch, off by default (PRV-01); the never-listen list seeded with Password manager and Banking app (PRV-04), where Dictate disables the record button and hotkeys and nothing is read or inserted (inserting from History too); Reset Prompt Mode consent, with the Help line pointing here.
 - Data receipt (PRV-03): on the latest result, the prompt result and every History entry. Where it went (mock providers and regions in `src/lib/mock/settings.ts`), what was kept and whether it was used for training, which follows the switch.
 - `npm run check:logic` covers the dictionary and the hotkey rules.
+
+### Step 7: Onboarding (done)
+
+Done: ONB-02, ONB-03, ONB-04, ONB-05. Left for later: ONB-06 (IDE extension step), with a slot after the mic step.
+
+- Each account has `onboardingDone` (false in the seed). Sign-in goes to /welcome until it is true; Finish or Skip setup sets it and goes to /dictate. Settings, App tab, has a Health check card with "Run setup again", which keeps the answers. Reset demo data sets it back to false.
+- /welcome is a focused page outside the app shell: logo, "Step N of 4", Back, Next or Finish, and Skip setup on every step. Each step's h1 takes focus and the step is announced.
+- Role (ONB-02): "What do you mostly write?" Code prompts sets Code editor, Light and a Prompt Mode tip on Dictate; Messages and email sets Chat and Standard; Both sets Chat, Standard and the tip. Skipping keeps the current defaults.
+- Permissions (ONB-03): Microphone and Accessibility, each with Grant (a short fake progress, then a green tick), Deny (an amber state with the permissions help guide; Next still works) and "Open System Settings (mock)". Then a real test of the dictation hotkey from the store, and "Simulate a blocked hotkey" with the Secure Input warning and the hotkey-blocked guide.
+- Mic (ONB-04), the one real audio feature: the mock mic list and a live level bar from getUserMedia and an AnalyserNode, role="meter". Quiet for 3 seconds shows "We can barely hear you." If the browser blocks the mic, a sample level moves with "Mic blocked by the browser". Tracks stop and the audio context closes when leaving the step. Reduced motion shows the level as a number.
+- First dictation (ONB-05): the guard clip as the sentence to say, Hold to record (button, Space or Enter, or the hotkey) through the real pipeline (level, dictionary, meaning guard), the diff open, a line that "can't" and "$400" were kept, saved to History from "In this page". Finish shows "You're set up" on Dictate.

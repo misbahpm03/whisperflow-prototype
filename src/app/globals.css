@@ -241,3 +241,6 @@
 .wf-drawer[open] { animation: wf-drawer-in 240ms var(--ease-enter); }
 @keyframes wf-drawer-in { from { transform: translateX(-24px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .wf-drawer[open] { animation: none; } }
+
+/* onboarding: the fake permission progress fills once */
+@keyframes wf-grant { from { transform: scaleX(0); } to { transform: scaleX(1); } }

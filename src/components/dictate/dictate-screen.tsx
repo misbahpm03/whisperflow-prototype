@@ -63,7 +63,8 @@ export function DictateScreen() {
   const hotkeys = account!.settings.hotkeys;
 
   const [clipId, setClipId] = useState(CLIPS[0].id);
-  const [app, setApp] = useState<AppId>("chat");
+  // ONB-02: the role answer picks the starting target
+  const [app, setApp] = useState<AppId>(settings.defaultApp);
   // the fields and cursor live in the store, so History can insert into the field that last had the cursor
   const { fields, cursor } = account!.dictate;
   const setFields = (fn: (f: Record<AppId, string>) => Record<AppId, string>) => setDictate((d) => ({ fields: fn(d.fields) }));
@@ -550,6 +551,12 @@ export function DictateScreen() {
             <h3 id="prompt-mode-title" className="text-sm font-semibold text-ink">
               Prompt Mode
             </h3>
+            {settings.promptTip && (
+              <p className="rounded-xl bg-[#f6e3c6] px-3 py-2 text-sm text-ink">
+                You write code prompts, so start here: hold <kbd className="font-mono">{hotkeys.prompt}</kbd> in Code editor and say what you
+                want built.
+              </p>
+            )}
             <p className="text-sm leading-relaxed text-muted-foreground">
               In Code editor or AI chat, hold <kbd className="font-mono text-ink">{hotkeys.prompt}</kbd> and ramble. You get a clear
               prompt with goal, context, constraints and steps.

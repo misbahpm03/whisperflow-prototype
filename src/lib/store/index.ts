@@ -42,7 +42,14 @@ export type HistoryStatus = "inserted" | "not inserted" | "needs retry" | "retry
 /** The Dictate panel's fields and simulated cursor, kept so History can insert into them (HIS-03). */
 export type DictateState = { fields: Record<AppId, string>; cursor: Record<AppId, boolean>; lastCursor: AppId | null };
 
+/** ONB-02: what the person mostly writes */
+export type Writes = "code" | "messages" | "both";
+
 export type Settings = {
+  /** ONB-02: the role answer and the defaults it sets on Dictate */
+  writes: Writes | null;
+  defaultApp: AppId;
+  promptTip: boolean;
   cleanupLevel: Level;
   hotkeys: Hotkeys;
   promptConsent: PromptConsent;
@@ -71,6 +78,8 @@ export type AccountState = {
   dictate: DictateState;
   /** step 5: the plan state machine (src/lib/billing.ts) */
   billing: BillingState;
+  /** step 7: false until onboarding is finished or skipped; Settings, Health check, reopens it */
+  onboardingDone: boolean;
   seededAt: string;
 };
 
@@ -82,6 +91,9 @@ type Persisted = { session: string | null; accounts: Record<string, AccountState
 type Store = Persisted & {
   /** the Judge tools "Go offline" switch (not saved: a reload is back online) */
   demoOffline: boolean;
+  /** a toast to show once the app shell is on screen (not saved), e.g. "You're set up" after onboarding */
+  flash: string | null;
+  setFlash: (t: string | null) => void;
   setClockOffset: (days: number) => void;
   /** apply a billing step (a pure function of src/lib/billing.ts) to the signed-in account */
   updateBilling: (fn: (b: BillingState) => BillingState) => void;
@@ -103,6 +115,7 @@ type Store = Persisted & {
   /** change any settings of the signed-in account */
   updateSettings: (fn: (s: Settings) => Partial<Settings>) => void;
   setDictionary: (fn: (terms: Term[]) => Term[]) => void;
+  setOnboardingDone: (done: boolean) => void;
   setOverlay: (pos: { x: number; y: number } | null) => void;
   addHistory: (e: Omit<HistoryEntry, "id" | "at">) => string;
   updateHistory: (id: string, patch: Partial<HistoryEntry>) => void;
@@ -123,6 +136,9 @@ export function seedAccount(email: string): AccountState {
     contactMessages: [],
     settings: {
       cleanupLevel: "standard",
+      writes: null,
+      defaultApp: "chat",
+      promptTip: false,
       hotkeys: { ...DEFAULT_HOTKEYS },
       promptConsent: "unset",
       mic: { selected: "builtin", disconnected: [] },
@@ -136,6 +152,7 @@ export function seedAccount(email: string): AccountState {
     dictate: { fields: emptyFields(), cursor: { chat: true, email: false, code: false, ai: false, page: false }, lastCursor: "chat" },
     // demo@ is Free with the trial unused; pro@ is on Pro, billed annually, first paid 20 days ago
     billing: a.plan === "pro" ? seedPro(new Date()) : { ...FREE },
+    onboardingDone: false,
     seededAt: new Date().toISOString(),
   };
 }
@@ -199,6 +216,8 @@ export const useAppStore = create<Store>()(
       },
       signOut: () => set({ session: null }),
       demoOffline: false,
+      flash: null,
+      setFlash: (t) => set({ flash: t }),
       setDemoOffline: (on) => set({ demoOffline: on }),
       setDictate: (fn) => patchMe(set, get, (a) => ({ dictate: { ...a.dictate, ...fn(a.dictate) } })),
       insertText: (app, text) =>
@@ -229,6 +248,7 @@ export const useAppStore = create<Store>()(
       setPromptConsent: (c) => patchMe(set, get, (a) => ({ settings: { ...a.settings, promptConsent: c } })),
       updateSettings: (fn) => patchMe(set, get, (a) => ({ settings: { ...a.settings, ...fn(a.settings) } })),
       setDictionary: (fn) => patchMe(set, get, (a) => ({ dictionary: fn(a.dictionary) })),
+      setOnboardingDone: (done) => patchMe(set, get, () => ({ onboardingDone: done })),
       addHistory: (e) => {
         const id = crypto.randomUUID();
         // stamped with the demo clock, so an entry made after a clock jump is still "Today"
