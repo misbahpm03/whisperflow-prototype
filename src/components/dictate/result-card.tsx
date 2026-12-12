@@ -97,7 +97,7 @@ export function ResultCard({
         {latest.translatedFrom && (
           <p role="status" className={latest.crossMissing.length ? "rounded-xl bg-[#f6e3c6] px-4 py-3 text-sm text-ink" : "text-sm text-success"}>
             {latest.crossMissing.length
-              ? `Meaning guard: the English is missing ${latest.crossMissing.map((x) => `\u201c${x}\u201d`).join(", ")} from your original. Check it before you send it.`
+              ? `Meaning guard: the English is missing ${latest.crossMissing.map((x) => `"${x}"`).join(", ")} from your original. Check it before you send it.`
               : "Meaning guard: every name, time and number from your original is in the English."}
           </p>
         )}
@@ -111,7 +111,7 @@ export function ResultCard({
         </div>
         {!!latest.scratched?.length && (
           <p className="text-sm text-ink">
-            Scratched: {latest.scratched.map((x) => `\u201c${x}\u201d`).join(", ")} You said &ldquo;scratch that&rdquo;, so it was removed.
+            Scratched: {latest.scratched.map((x) => `"${x}"`).join(", ")} You said &quot;scratch that&quot;, so it was removed.
           </p>
         )}
         {latest.corrections.length > 0 && (
@@ -143,7 +143,7 @@ export function ResultCard({
         </div>
         {latest.snippets.length > 0 && (
           <p className="text-sm text-ink">
-            Snippet: {latest.snippets.map((x) => `\u201c${x.cue}\u201d`).join(", ")} became your saved text.
+            Snippet: {latest.snippets.map((x) => `"${x.cue}"`).join(", ")} became your saved text.
           </p>
         )}
         {latest.dict.some((d) => d.team) && (
@@ -154,7 +154,7 @@ export function ResultCard({
               .map((d, i) => (
                 <span key={i}>
                   {i > 0 && ", "}
-                  &ldquo;{d.from}&rdquo; became <span className="rounded-sm bg-success/15 px-1 font-medium">{d.to}</span>
+                  &quot;{d.from}&quot; became <span className="rounded-sm bg-success/15 px-1 font-medium">{d.to}</span>
                 </span>
               ))}
           </p>
@@ -165,7 +165,7 @@ export function ResultCard({
             {latest.dict.filter((d) => !d.team).map((d, i) => (
               <span key={i}>
                 {i > 0 && ", "}
-                &ldquo;{d.from}&rdquo; became <span className="rounded-sm bg-[#d9e8f6] px-1 font-medium">{d.to}</span>
+                &quot;{d.from}&quot; became <span className="rounded-sm bg-[#d9e8f6] px-1 font-medium">{d.to}</span>
               </span>
             ))}
           </p>

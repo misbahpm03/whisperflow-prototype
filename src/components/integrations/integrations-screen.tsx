@@ -100,7 +100,7 @@ export function IntegrationsScreen() {
       <div>
         <h1 className="font-serif text-4xl text-ink">Integrations</h1>
         <p className="mt-2 max-w-2xl leading-relaxed text-muted-foreground">
-          Say &ldquo;post this to #eng&rdquo; or &ldquo;turn this into a ticket&rdquo; on Dictate. Nothing is sent until you confirm. These are mock
+          Say &quot;post this to #eng&quot; or &quot;turn this into a ticket&quot; on Dictate. Nothing is sent until you confirm. These are mock
           destinations for the prototype.
         </p>
       </div>

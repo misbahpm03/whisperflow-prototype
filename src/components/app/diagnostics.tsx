@@ -39,7 +39,7 @@ export function bundleFor(a: AccountState, attach: boolean) {
     attach,
   });
   // dev-only check: no history text unless the person attached their last dictation
-  if (process.env.NODE_ENV !== "production") {
+  if (process.env.NODE_ENV === "development") {
     const found = leaks(bundle, [...a.history.slice(attach ? 1 : 0).map((h) => h.final), ...a.dictionary.map((t) => t.term).filter((t) => t.length > 5), a.email]);
     if (found.length) console.error("Diagnostics leak check failed: the bundle contains content", found);
   }

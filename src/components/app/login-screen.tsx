@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -174,6 +175,12 @@ export function LoginScreen() {
                 </button>
               </div>
             )}
+            <p className="mt-5 border-t border-line pt-4 text-sm text-ink">
+              New here?{" "}
+              <Link href="/guide" className="m-link font-medium">
+                See where to click
+              </Link>
+            </p>
           </Card>
 
           {/* the two demo accounts, from docs/prototype-scope.md section 2 */}

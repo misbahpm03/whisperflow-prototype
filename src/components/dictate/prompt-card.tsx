@@ -165,7 +165,7 @@ export function PromptCard({
           .map((t) => (
             <div key={t.phrase} role="status" className="rounded-xl bg-sky px-4 py-3 text-sm text-ink">
               <p>
-                {t.pickedOpen ? "Picked the open file" : "Using"} <span className="font-mono text-[13px]">{t.chosen}</span> for &ldquo;{t.phrase}&rdquo;.
+                {t.pickedOpen ? "Picked the open file" : "Using"} <span className="font-mono text-[13px]">{t.chosen}</span> for &quot;{t.phrase}&quot;.
               </p>
               <div className="mt-1 flex flex-wrap gap-x-4">
                 {t.candidates

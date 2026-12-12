@@ -63,7 +63,7 @@ export function DataReceipt({ mode, className }: { mode: "dictation" | "prompt" 
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">Used for training</dt>
-              <dd>{training ? "Yes. You turned on “Help improve WhisperFlow” in Settings." : "No. We never train on your words unless you turn it on."}</dd>
+              <dd>{training ? "Yes. You turned on \"Help improve WhisperFlow\" in Settings." : "No. We never train on your words unless you turn it on."}</dd>
             </div>
           </dl>
         </div>

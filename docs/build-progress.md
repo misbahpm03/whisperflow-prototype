@@ -6,21 +6,33 @@ The build order from `docs/prototype-scope.md`: the 8 core flows ship first in a
 
 The scope numbers the stretch batches 9 to 19. This list numbers them 11 to 21, because steps 9 and 10 here finish the † items.
 
+## Feature count
+
+| Bucket | In the scope | Done in this build |
+|---|---|---|
+| Core (8 flows) | 65 | 65 |
+| Stretch, working | 40 | 34 (step 13's 6 Command Mode extras are not built) |
+| Stretch, placeholder pages (batch K) | 4 | 4 pages, not counted as working |
+| Not built by design | 13 | 13 |
+| **Total** | **122** | 99 working, 4 placeholders, 19 not built |
+
+Every one of the 122 IDs appears once in the table below, in the step that counts it. A † item is counted in the step that finished it (9 or 10).
+
 | Step | Flow | Feature IDs | Status |
 |---|---|---|---|
 | 1 | Login and app shell | PLT-01, ONB-01, NOT-01, SUP-01, ACC-01 | Done |
-| 2 | Dictation, Faithful diff and edit | CAP-01, CAP-02†, CAP-03, CAP-04, CAP-09, CAP-12, CAP-14, INS-01, INS-03, INS-04, OUT-01, OUT-02, OUT-03, OUT-04, SUP-03† | Done (CAP-02 and SUP-03 finished in step 9) |
-| 3 | History and recovery | HIS-01, HIS-02, HIS-03, HIS-04†, HIS-06, CAP-07, PLT-04 | Done (HIS-04 finished in step 9) |
+| 2 | Dictation, Faithful diff and edit | CAP-01, CAP-03, CAP-04, CAP-09, CAP-12, CAP-14, INS-01, INS-03, INS-04, OUT-01, OUT-02, OUT-03, OUT-04 | Done (CAP-02† and SUP-03† are counted in step 9) |
+| 3 | History and recovery | HIS-01, HIS-02, HIS-03, HIS-06, CAP-07, PLT-04 | Done (HIS-04† is counted in step 9) |
 | 4 | Prompt Mode | CMD-01, CMD-02, CMD-03, OUT-07, PRV-06 | Done |
-| 5 | Billing with mock transactions | BIL-01, BIL-02, BIL-03, BIL-04†, BIL-05, BIL-06, BIL-08, BIL-10† | Done (BIL-04 and BIL-10 finished in step 10) |
-| 6 | Settings | SET-01, SET-02, SET-03, SET-04†, DIC-01, DIC-03†, PRV-01, PRV-03, PRV-04 | Done (SET-04 and DIC-03 finished in step 9) |
-| 7 | Onboarding | ONB-02, ONB-03, ONB-04, ONB-05, ONB-06† | Done (ONB-06 finished in step 9) |
-| 8 | Usage meter and team admin | LIM-01, LIM-02, LIM-03, LIM-04, TEM-01, TEM-02, TEM-03, TEM-04†, TEM-05†, ADM-01, ADM-02 | Done (TEM-04 and TEM-05 finished in step 10) |
+| 5 | Billing with mock transactions | BIL-01, BIL-02, BIL-03, BIL-05, BIL-06, BIL-08 | Done (BIL-04† and BIL-10† are counted in step 10) |
+| 6 | Settings | SET-01, SET-02, SET-03, DIC-01, PRV-01, PRV-03, PRV-04 | Done (SET-04† and DIC-03† are counted in step 9) |
+| 7 | Onboarding | ONB-02, ONB-03, ONB-04, ONB-05 | Done (ONB-06† is counted in step 9) |
+| 8 | Usage meter and team admin | LIM-01, LIM-02, LIM-03, LIM-04, TEM-01, TEM-02, TEM-03, ADM-01, ADM-02 | Done (TEM-04† and TEM-05† are counted in step 10) |
 | 9 | Finish † items, part 1 | CAP-02, SUP-03, HIS-04, ONB-06, SET-04, DIC-03 | Done |
 | 10 | Finish † items, part 2 | BIL-04, BIL-10, TEM-04, TEM-05 | Done |
 | 11 | Stretch D: Privacy center | PRV-02, PRV-05, PRV-07, PRV-08, PRV-09, CAP-06 | Done |
 | 12 | Stretch B: Smart output, insertion and reliability | OUT-05, OUT-06, OUT-08, INS-02, INS-05, INS-06, CAP-08 | Done |
-| 13 | Stretch A: Prompt and Command Mode extras | CMD-04, CMD-05, CMD-06, CMD-07, CMD-08, INS-07 | Not started |
+| 13 | Stretch A: Prompt and Command Mode extras | CMD-04, CMD-05, CMD-06, CMD-07, CMD-08, INS-07 | Not built: this step was skipped. A generic confirm card was added in step 14 for the integrations, but no CMD feature is counted |
 | 14 | Stretch H: Integrations | INT-02, INT-03 | Done (built before step 13; see the note) |
 | 15 | Stretch C: Personalization and language | DIC-02, SET-05, HIS-05, CAP-10, CAP-11, ONB-07 | Done |
 | 16 | Stretch F: Plan changes | BIL-07, BIL-11, BIL-12, LIM-06 | Done |
@@ -29,7 +41,8 @@ The scope numbers the stretch batches 9 to 19. This list numbers them 11 to 21, 
 | 19 | Stretch E: Support and status | SUP-02, SUP-04 | Done |
 | 20 | Stretch G: Notifications | NOT-02, NOT-03, NOT-04 | Done |
 | 21 | Placeholder batch K: Platform pages | PLT-02, PLT-07, PLT-08, PLT-09 (placeholder pages, not counted as working) | Done (placeholder pages only, not counted as working features) |
-| 22 | Final pass | All flows: keyboard pass, contrast, reduced motion, every Judge tools button, numbers check against the scope | Not started |
+| 22 | Final pass | All flows: keyboard pass, contrast, reduced motion, every Judge tools button, numbers check against the scope | Done |
+| Not built | Needs a server, native code or infrastructure (scope section 8) | CAP-05, CAP-13, BIL-09, LIM-05, ADM-04, HIS-07, SET-06, PLT-03, PLT-05, PLT-06, INT-01, INT-04, PRV-10 | Not built, by design |
 
 ## Step log
 
@@ -281,3 +294,14 @@ Placeholders: PLT-02, PLT-07, PLT-08, PLT-09. As the scope says, these 4 are cou
 - One shared waitlist form: email (prefilled when signed in, editable, checked), the page's platform, Join. Saved in this browser (`wf:v1:waitlist`, cleared by Reset demo data); a second join says "You're already on the list". Nothing is sent.
 - The pages are public (no sign-in), like /changelog and /status, so the landing page link works for visitors. Mocks are hidden from screen readers with a text description beside them.
 - The landing footer link reads "Apps": with "Get the apps" the closing section ran 1px past its height check.
+
+### Step 22: Final pass (done)
+
+No new features.
+
+- /guide ("Where to click"): the demo logins, one card per flow from scope section 7 with links into the app, what is simulated, and the 13 not-built features in a closed disclosure. Linked from the sign-in page ("New here? See where to click"), Judge tools and the public page header. The Command Mode card says plainly that step 13's editing commands are not built.
+- Cleanup: the "Built in a later step" card and the "Comes in step N" slot are gone; the dev-only announcement log and the diagnostics leak check run only in development; curly quotes in app copy are straight; every route has a title and description; a styled 404 page links to / and /login; the workspace-root build warning is fixed (`outputFileTracingRoot`). lucide-react stays: the shadcn dialog and toasts use it.
+- Focus: inputs, selects, text areas and disclosure summaries now get the same 2px amber focus ring as links and buttons.
+- Checked: lint, tsc, check:logic and build clean with no warnings; every route as both accounts with reload, Reset demo data and the back button; 390 and 1440 widths; reduced motion; keyboard; no console errors; all earlier step tests pass again.
+- Feature table: each of the 122 IDs appears exactly once. † items are counted in the step that finished them; the 13 not-built IDs have their own row; step 13 is marked not built.
+- Design gate: the landing page passes. App pages fail the gate's marketing-page rules (hero, call to action, scroll reveal, moment, section height); those don't fit app screens and are left as they are.

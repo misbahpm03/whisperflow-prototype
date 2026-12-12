@@ -4,7 +4,7 @@ import { ComingSoon } from "@/components/download/coming-soon";
 import { PublicPage } from "@/components/public-page";
 import { PLATFORMS } from "@/lib/mock/platforms";
 
-export const metadata: Metadata = { title: "Get the apps · WhisperFlow" };
+export const metadata: Metadata = { title: "Get the apps · WhisperFlow", description: "WhisperFlow apps for Mac, Windows, Chrome and iPhone. Coming soon." };
 
 // Batch K: placeholder pages only. They say "Coming soon" and are not counted as working features.
 export default function Page() {

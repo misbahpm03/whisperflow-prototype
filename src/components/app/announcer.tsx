@@ -16,7 +16,7 @@ export function Announcer() {
         const set = a.assertive ? setAssertive : setPolite;
         set("");
         requestAnimationFrame(() => set(a.text));
-        if (process.env.NODE_ENV !== "production") setLog((l) => [a, ...l].slice(0, 12));
+        if (process.env.NODE_ENV === "development") setLog((l) => [a, ...l].slice(0, 12));
       }),
     []
   );
@@ -29,7 +29,7 @@ export function Announcer() {
       <p aria-live="assertive" className="sr-only" data-announcer="assertive">
         {assertive}
       </p>
-      {process.env.NODE_ENV !== "production" && (
+      {process.env.NODE_ENV === "development" && (
         <details className="fixed right-3 bottom-3 z-50 max-w-xs rounded-xl bg-surface p-2 text-xs text-ink shadow ring-1 ring-line" data-dev-log>
           <summary className="min-h-8 cursor-pointer px-1 font-medium">Announcements (dev only)</summary>
           <ol className="mt-1 max-h-48 space-y-1 overflow-y-auto">

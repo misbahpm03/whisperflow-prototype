@@ -43,7 +43,7 @@ export function PoliciesPanel({ team, canEdit, onSay }: { team: Team; canEdit: b
         <div className="flex flex-wrap items-center justify-between gap-4 py-4">
           <div>
             <p className="font-medium text-ink">Lock training off for everyone</p>
-            <p className="mt-1 text-sm text-muted-foreground">The &ldquo;Help improve WhisperFlow&rdquo; switch stays off and can&apos;t be turned on.</p>
+            <p className="mt-1 text-sm text-muted-foreground">The &quot;Help improve WhisperFlow&quot; switch stays off and can&apos;t be turned on.</p>
           </div>
           {canEdit ? (
             <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-ink">

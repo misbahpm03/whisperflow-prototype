@@ -132,7 +132,7 @@ export function SnippetsPanel() {
           ) : (
             <li key={x.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
               <div className="min-w-0">
-                <p className="font-medium text-ink">&ldquo;{x.cue}&rdquo;</p>
+                <p className="font-medium text-ink">&quot;{x.cue}&quot;</p>
                 <p className="mt-0.5 font-mono text-sm break-all whitespace-pre-line text-muted-foreground">{x.text}</p>
               </div>
               <div className="flex gap-1">

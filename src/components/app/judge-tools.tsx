@@ -12,8 +12,7 @@ import { notify } from "@/lib/notify";
 import { useOnline } from "@/lib/online";
 import { useAppStore } from "@/lib/store";
 
-// The Judge tools drawer from docs/prototype-scope.md section 2. Buttons arrive with the steps that need them.
-const LATER: { label: string; step: number }[] = [];
+// The Judge tools drawer from docs/prototype-scope.md section 2, plus the demo controls later steps needed.
 
 export function JudgeTools() {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -146,18 +145,6 @@ export function JudgeTools() {
           </div>
 
           <ul className="space-y-2">
-            {LATER.map((t) => (
-              <li key={t.label}>
-                <button
-                  type="button"
-                  disabled
-                  className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-dashed border-[var(--line-strong)] px-4 text-left text-sm text-muted-foreground"
-                >
-                  {t.label}
-                  <span className="font-mono text-[11px] whitespace-nowrap">Comes in step {t.step}</span>
-                </button>
-              </li>
-            ))}
             <li>
               <button
                 type="button"
@@ -291,6 +278,12 @@ export function JudgeTools() {
               className="m-link min-h-11 text-sm font-medium text-ink"
             >
               Send this week&apos;s summary
+            </button>
+          </div>
+
+          <div className="border-t border-line pt-5">
+            <button type="button" onClick={() => closeThen(() => router.push("/guide"))} className="m-link min-h-11 text-sm font-medium text-ink">
+              Where to click (reviewer guide)
             </button>
           </div>
 

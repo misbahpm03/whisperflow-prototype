@@ -145,7 +145,7 @@ export function DictionaryPanel() {
             <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <p className="text-ink">
                 <span className="font-mono font-medium">{t.term}</span>
-                {t.soundsLike && <span className="ml-2 text-sm text-muted-foreground">sounds like &ldquo;{t.soundsLike}&rdquo;</span>}
+                {t.soundsLike && <span className="ml-2 text-sm text-muted-foreground">sounds like &quot;{t.soundsLike}&quot;</span>}
               </p>
               <div className="flex gap-1">
                 <Button type="button" variant="quiet" className="h-11 px-4" aria-label={`Edit ${t.term}`} onClick={() => setEditing(t.id)}>
@@ -192,7 +192,7 @@ export function DictionaryPanel() {
             {account!.team.terms.map((t) => (
               <li key={t.id} className="flex flex-wrap items-center gap-2 py-2">
                 <span className="font-mono font-medium text-ink">{t.term}</span>
-                {t.soundsLike && <span className="text-sm text-muted-foreground">sounds like &ldquo;{t.soundsLike}&rdquo;</span>}
+                {t.soundsLike && <span className="text-sm text-muted-foreground">sounds like &quot;{t.soundsLike}&quot;</span>}
                 <span className="ml-auto rounded-full bg-success/15 px-2 py-0.5 text-xs font-semibold text-success">Team</span>
               </li>
             ))}

@@ -382,8 +382,8 @@ function PracticeStep() {
   return (
     <div className="space-y-5">
       <div className="rounded-2xl bg-surface p-5 ring-1 ring-line">
-        <p className="text-sm text-muted-foreground">Say this sentence. It has a &ldquo;not&rdquo; and a number, which clean-up must never change.</p>
-        <p className="mt-2 font-mono text-[15px] leading-relaxed text-ink">&ldquo;{PRACTICE.raw}&rdquo;</p>
+        <p className="text-sm text-muted-foreground">Say this sentence. It has a &quot;not&quot; and a number, which clean-up must never change.</p>
+        <p className="mt-2 font-mono text-[15px] leading-relaxed text-ink">&quot;{PRACTICE.raw}&quot;</p>
         <div className="mt-4 flex flex-wrap items-center gap-4">
           <button
             type="button"

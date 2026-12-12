@@ -100,7 +100,7 @@ export function ChangesPanel({
       </p>
       {scratched.length > 0 && (
         <p className="mt-2 text-sm font-medium text-ink">
-          Scratched: {scratched.map((x) => `\u201c${x}\u201d`).join(", ")}
+          Scratched: {scratched.map((x) => `"${x}"`).join(", ")}
         </p>
       )}
       {corrections.length > 0 && (

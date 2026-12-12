@@ -15,7 +15,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: Promise<{ platform: string }> }): Promise<Metadata> {
   const p = findPlatform((await params).platform);
-  return { title: `${p?.product ?? "Apps"} · WhisperFlow` };
+  return { title: `${p?.product ?? "Apps"} · WhisperFlow`, description: `${p?.summary ?? ""} Coming soon.` };
 }
 
 export default async function Page({ params }: { params: Promise<{ platform: string }> }) {

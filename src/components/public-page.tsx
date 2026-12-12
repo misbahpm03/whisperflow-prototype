@@ -8,6 +8,9 @@ export function PublicPage({ title, intro, children }: { title: string; intro: s
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-4 sm:px-8">
         <Logo />
         <nav aria-label="Pages" className="flex flex-wrap gap-x-4 text-sm">
+          <Link href="/guide" className="m-link min-h-11 inline-flex items-center text-ink">
+            Guide
+          </Link>
           <Link href="/download" className="m-link min-h-11 inline-flex items-center text-ink">
             Get the apps
           </Link>

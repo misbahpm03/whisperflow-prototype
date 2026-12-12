@@ -186,12 +186,12 @@
 @media (max-width: 639px) { .mo-lt__type.wf-statement { font-size: 68px; } }
 
 /* focus: a 2px ring in the action colour, 2px off the control, no transition */
-:where(a, button, [tabindex]):focus-visible {
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 2px solid var(--wf-amber);
   outline-offset: 2px;
   transition: none;
 }
-.on-ink :where(a, button, [tabindex]):focus-visible { outline-color: var(--wf-amber-soft); }
+.on-ink :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline-color: var(--wf-amber-soft); }
 
 /* the kit's pause disc (system.css is not loaded; same numbers) */
 .loop-pause {

@@ -11,7 +11,7 @@ let last = { text: "", at: 0 };
 let n = 0;
 export const announcementLog: Announcement[] = [];
 // in development the log is on window too, for checks without a screen reader
-if (process.env.NODE_ENV !== "production" && typeof window !== "undefined") {
+if (process.env.NODE_ENV === "development" && typeof window !== "undefined") {
   (window as unknown as { __wfAnnouncements: Announcement[] }).__wfAnnouncements = announcementLog;
 }
 
@@ -21,7 +21,7 @@ export function announce(text: string, assertive = false) {
   if (text === last.text && at - last.at < 2000) return;
   last = { text, at };
   const a = { id: ++n, text, assertive, at };
-  if (process.env.NODE_ENV !== "production") {
+  if (process.env.NODE_ENV === "development") {
     announcementLog.push(a);
   }
   listeners.forEach((l) => l(a));

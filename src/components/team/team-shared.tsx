@@ -168,7 +168,7 @@ export function SharedPanel({ team, myRole }: { team: Team; myRole: TeamRole }) 
               t.id,
               <p className="text-ink">
                 <span className="font-mono font-medium">{t.term}</span>
-                {t.soundsLike && <span className="ml-2 text-sm text-muted-foreground">sounds like &ldquo;{t.soundsLike}&rdquo;</span>}
+                {t.soundsLike && <span className="ml-2 text-sm text-muted-foreground">sounds like &quot;{t.soundsLike}&quot;</span>}
               </p>,
               `shared term ${t.term}`,
               () => {
@@ -196,7 +196,7 @@ export function SharedPanel({ team, myRole }: { team: Team; myRole: TeamRole }) 
             row(
               x.id,
               <>
-                <p className="font-medium text-ink">&ldquo;{x.cue}&rdquo;</p>
+                <p className="font-medium text-ink">&quot;{x.cue}&quot;</p>
                 <p className="font-mono text-sm break-all whitespace-pre-line text-muted-foreground">{x.text}</p>
               </>,
               `shared snippet ${x.cue}`,

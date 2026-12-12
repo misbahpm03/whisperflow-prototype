@@ -12,7 +12,7 @@ const ROWS: { key: keyof Hotkeys; name: string; how: string }[] = [
   { key: "record", name: "dictation", how: "Hold to dictate" },
   { key: "prompt", name: "Prompt Mode", how: "Hold for Prompt Mode" },
   { key: "pasteLast", name: "paste-last", how: "Paste your last dictation" },
-  { key: "command", name: "command", how: "Command Mode, used in a later step" },
+  { key: "command", name: "command", how: "Hold for a voice command (post to a channel, create a ticket)" },
 ];
 
 export function HotkeysPanel({ onSay }: { onSay: (s: string) => void }) {

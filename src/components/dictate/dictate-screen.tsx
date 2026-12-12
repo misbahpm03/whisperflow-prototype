@@ -986,7 +986,7 @@ export function DictateScreen() {
                   </option>
                 ))}
               </select>
-              <p className="mt-2 font-mono text-[13px] leading-relaxed text-muted-foreground">&ldquo;{promptClip.raw}&rdquo;</p>
+              <p className="mt-2 font-mono text-[13px] leading-relaxed text-muted-foreground">&quot;{promptClip.raw}&quot;</p>
             </div>
             <button
               type="button"
@@ -1049,7 +1049,7 @@ export function DictateScreen() {
               >
                 {COMMAND_CLIPS.map((c) => (
                   <option key={c.id} value={c.id}>
-                    &ldquo;{c.raw}&rdquo;
+                    &quot;{c.raw}&quot;
                   </option>
                 ))}
               </select>

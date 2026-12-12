@@ -21,7 +21,7 @@ export type Pending =
 
 /** Check the connection and the channel, then build what the confirm card shows. */
 export function prepare(cmd: Command, text: string, entryId: string | null, account: AccountState): Pending {
-  if (!cmd) return { kind: "error", title: "That isn't a command", message: "Try “post this to #eng” or “turn this into a ticket”." };
+  if (!cmd) return { kind: "error", title: "That isn't a command", message: "Try \"post this to #eng\" or \"turn this into a ticket\"." };
   if (!text.trim()) return { kind: "error", title: "Nothing to send yet", message: "Dictate something first, or select text in a field." };
   if (cmd.kind === "post") {
     if (!account.integrations.chat.connected) return { kind: "error", title: "Connect Team chat first", message: "Then say the command again.", connect: true };

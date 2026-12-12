@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PublicPage } from "@/components/public-page";
 import { CHANGELOG } from "@/lib/mock/changelog";
 
-export const metadata: Metadata = { title: "Changelog · WhisperFlow" };
+export const metadata: Metadata = { title: "Changelog · WhisperFlow", description: "What changed in WhisperFlow, newest first." };
 
 const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 

@@ -5,7 +5,7 @@ import { DiagnosticsCard } from "@/components/app/diagnostics";
 import { Card } from "@/components/ui/card";
 import { HELP_GUIDES } from "@/lib/mock/help";
 
-export const metadata: Metadata = { title: "Help · WhisperFlow" };
+export const metadata: Metadata = { title: "Help · WhisperFlow", description: "Fix-it guides, contact, diagnostics, status and the changelog." };
 
 export default function HelpPage() {
   return (
