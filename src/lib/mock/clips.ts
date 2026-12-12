@@ -73,6 +73,15 @@ export const CLIPS: Clip[] = [
     standard: "Run cube cuttle get pods on staging.",
   },
   {
+    // step 9: the seeded snippet "my calendar link" expands to the saved link (DIC-03)
+    id: "calendar",
+    label: "Snippet cue",
+    durationMs: 2600,
+    raw: "um, sure, here's my calendar link",
+    light: "Sure, here's my calendar link.",
+    standard: "Sure, here's my calendar link.",
+  },
+  {
     id: "short",
     label: "Short one",
     durationMs: 1600,

@@ -10,6 +10,7 @@ import type { Guarded, GuardKept } from "@/lib/guard";
 import type { Replacement } from "@/lib/dictionary";
 import type { HistoryStatus } from "@/lib/store";
 import { DataReceipt } from "@/components/dictate/data-receipt";
+import { ReportButton } from "@/components/dictate/report-button";
 
 export type Latest = {
   entryId: string;
@@ -24,6 +25,10 @@ export type Latest = {
   kept: GuardKept[];
   /** DIC-01: what your dictionary replaced */
   dict: Replacement[];
+  /** DIC-03: snippets that expanded */
+  snippets: { cue: string; text: string }[];
+  /** SUP-03 */
+  reported?: boolean;
   status: HistoryStatus;
 };
 
@@ -75,7 +80,13 @@ export function ResultCard({
             Copy
           </Button>
           <DataReceipt mode="dictation" />
+          <ReportButton entryId={latest.entryId} raw={latest.raw} cleaned={latest.final} reported={latest.reported} />
         </div>
+        {latest.snippets.length > 0 && (
+          <p className="text-sm text-ink">
+            Snippet: {latest.snippets.map((x) => `\u201c${x.cue}\u201d`).join(", ")} became your saved text.
+          </p>
+        )}
         {latest.dict.length > 0 && (
           <p className="text-sm text-ink">
             From your dictionary:{" "}
@@ -89,7 +100,7 @@ export function ResultCard({
         )}
       </div>
 
-      {open && <ChangesPanel id={panel} raw={latest.raw} final={latest.final} guarded={latest.guarded} dict={latest.dict} onReinsert={onReinsert} />}
+      {open && <ChangesPanel id={panel} raw={latest.raw} final={latest.final} guarded={latest.guarded} dict={latest.dict} snippets={latest.snippets} onReinsert={onReinsert} />}
     </Card>
   );
 }

@@ -20,6 +20,10 @@ import { SEED_TERMS } from "../src/lib/mock/settings.ts";
 import { FREE_LIMIT, addWords, dueWarnings, historyWords, nextReset, resetIn, seedUsage, thisWeek, weekStart, weeklyWords } from "../src/lib/usage.ts";
 import { accept, invite, ownerCount, parseInvites, roleChangeProblem, setRole } from "../src/lib/team.ts";
 import { seedTeam } from "../src/lib/mock/team.ts";
+import { applySnippets } from "../src/lib/snippets.ts";
+import { audioKept, goalOnlyPrompt } from "../src/lib/rerun.ts";
+import { SEED_SNIPPETS } from "../src/lib/mock/settings.ts";
+import { effectiveRule, ruleLine } from "../src/lib/rules.ts";
 import { comboFromEvent, hotkeyProblem, matchesHotkey } from "../src/lib/hotkeys.ts";
 
 const clip = (id) => CLIPS.find((c) => c.id === id);
@@ -63,7 +67,7 @@ assert.equal(d.changed, 1);
 const now = new Date("2026-12-12T12:00:00");
 const seed = seedHistory(now);
 const all = { query: "", app: "all", range: "all", notInApp: false };
-assert.equal(seed.length, 25);
+assert.equal(seed.length, 26, "25 entries plus the cube cuttle one for HIS-04");
 assert.ok(seed.every((h, i) => i === 0 || seed[i - 1].at >= h.at), "seed is newest first");
 assert.equal(filterHistory(seed, { ...all, query: "invoice" }, now).length, 2, "two invoice entries");
 assert.equal(filterHistory(seed, { ...all, query: "INVOICE november" }, now).length, 1, "every word must match, any case");
@@ -232,6 +236,40 @@ assert.equal(matchesHotkey({ code: "KeyD", altKey: false, shiftKey: true, ctrlKe
   assert.equal(ownerCount(t), 1, "always exactly one owner");
   assert.equal(t.members[0].role, "admin", "the old owner becomes admin");
   assert.equal(t.members.find((m) => m.id === priya.id).role, "owner");
+}
+
+// snippets (DIC-03)
+{
+  const r = applySnippets("Sure, here's my calendar link.", SEED_SNIPPETS);
+  assert.equal(r.text, "Sure, here's https://cal.example/sam/30min.");
+  assert.deepEqual(r.used.map((u) => u.cue), ["my calendar link"]);
+  assert.equal(applySnippets("Check the calendar for links.", SEED_SNIPPETS).used.length, 0, "no accidental expansion");
+  assert.equal(applySnippets("Here's My Calendar Link", SEED_SNIPPETS).used.length, 1, "case-insensitive");
+  const c = CLIPS.find((x) => x.id === "calendar");
+  const p = processClip(c, "standard", [], SEED_SNIPPETS);
+  assert.equal(p.final, "Sure, here's https://cal.example/sam/30min.");
+  assert.equal(p.snippets.length, 1);
+  for (const x of CLIPS) if (x.id !== "calendar") assert.equal(applySnippets(x.standard, SEED_SNIPPETS).used.length, 0, `snippets leave clip ${x.id} alone`);
+}
+
+// re-run (HIS-04)
+{
+  const t = new Date(2026, 11, 12, 12);
+  assert.equal(audioKept(new Date(2026, 11, 6, 12).toISOString(), t), true);
+  assert.equal(audioKept(new Date(2026, 11, 4, 11).toISOString(), t), false, "older than 7 days: text only");
+  assert.equal(goalOnlyPrompt("Run kubectl get pods on staging."), "Goal: Run kubectl get pods on staging.");
+}
+
+// per-app rules (SET-04)
+{
+  const rules = { email: { mode: "dictation", level: "light", off: false }, code: { mode: "prompt", level: "default", off: false }, chat: { mode: "prompt", level: "default", off: false }, ai: { mode: "dictation", level: "default", off: true } };
+  assert.equal(effectiveRule(rules, "email", "standard").level, "light");
+  assert.equal(effectiveRule(rules, "page", "standard").level, "standard", "no rule: the default");
+  assert.equal(effectiveRule(rules, "code", "light").prompt, true);
+  assert.equal(effectiveRule(rules, "chat", "light").prompt, false, "Prompt only for Code editor and AI chat");
+  assert.equal(ruleLine(rules, "email", "Email", "standard"), "Rule for Email: Light clean-up");
+  assert.equal(ruleLine(rules, "ai", "AI chat", "standard"), "Rule for AI chat: dictation off");
+  assert.equal(ruleLine(rules, "page", "In this page", "standard"), null);
 }
 
 console.log("check-logic: all passed");

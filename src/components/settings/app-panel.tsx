@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { Panel, saved, Switch } from "@/components/settings/parts";
 import { Button } from "@/components/ui/button";
+import { IdeExtension } from "@/components/onboarding/ide-extension";
 import { useAccount, useAppStore, type Settings } from "@/lib/store";
 
 // SET-03: app behaviour. Sounds and the overlay work on Dictate; the last two are saved for the desktop app.
@@ -61,6 +62,10 @@ export function AppPanel() {
         >
           Run setup again
         </Button>
+      </Panel>
+      {/* ONB-06: the same install control as in setup */}
+      <Panel title="Editor extension" intro="The VS Code or Cursor extension lets Prompt Mode see your open file, only while you hold the Prompt hotkey.">
+        <IdeExtension />
       </Panel>
     </div>
   );

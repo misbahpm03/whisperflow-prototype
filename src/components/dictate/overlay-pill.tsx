@@ -18,6 +18,8 @@ type Props = {
   pos: { x: number; y: number } | null;
   /** Prompt Mode: the pill says "Prompt" while recording */
   prompt?: boolean;
+  /** CAP-02: hands-free shows its own label, so it isn't forgotten */
+  handsFree?: boolean;
   /** SET-02: the active mic */
   mic?: string;
   onMove: (pos: { x: number; y: number }) => void;
@@ -26,7 +28,7 @@ type Props = {
 const BARS = [0.55, 0.9, 0.7, 1, 0.6, 0.85, 0.5];
 const time = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 
-export function OverlayPill({ phase, elapsedMs, doneText, hotkey, pos, prompt, mic, onMove }: Props) {
+export function OverlayPill({ phase, elapsedMs, doneText, hotkey, pos, prompt, handsFree, mic, onMove }: Props) {
   const reduce = useReducedMotion();
   const box = useRef<HTMLDivElement>(null);
   const pill = useRef<HTMLDivElement>(null);
@@ -102,6 +104,7 @@ export function OverlayPill({ phase, elapsedMs, doneText, hotkey, pos, prompt, m
           <>
             <span aria-hidden className="size-2.5 rounded-full bg-[#e25b52]" />
             {prompt && <span className="rounded-full bg-amber-soft px-2 py-0.5 text-xs font-semibold text-ink">Prompt</span>}
+            {handsFree && <span className="rounded-full bg-amber-soft px-2 py-0.5 text-xs font-semibold text-ink">Hands-free</span>}
             <span className="font-mono tabular-nums">{time(elapsedMs)}</span>
             <span aria-hidden className="flex h-5 items-center gap-[3px]">
               {BARS.map((b, i) => {

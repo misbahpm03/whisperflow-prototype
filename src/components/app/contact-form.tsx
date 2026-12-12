@@ -80,6 +80,12 @@ export function ContactForm() {
           </p>
         )}
       </div>
+      {/* SUP-03: your "meaning changed" reports */}
+      <p className="text-sm text-muted-foreground">
+        {account.reports.length === 0
+          ? "You haven't reported a result yet. Use Report on a result or a History entry when clean-up gets it wrong."
+          : `You've reported ${account.reports.length} ${account.reports.length === 1 ? "result" : "results"}. Thank you.`}
+      </p>
     </form>
   );
 }

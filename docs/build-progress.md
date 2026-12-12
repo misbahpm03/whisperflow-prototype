@@ -9,15 +9,15 @@ The scope numbers the stretch batches 9 to 19. This list numbers them 11 to 21, 
 | Step | Flow | Feature IDs | Status |
 |---|---|---|---|
 | 1 | Login and app shell | PLT-01, ONB-01, NOT-01, SUP-01, ACC-01 | Done |
-| 2 | Dictation, Faithful diff and edit | CAP-01, CAP-02†, CAP-03, CAP-04, CAP-09, CAP-12, CAP-14, INS-01, INS-03, INS-04, OUT-01, OUT-02, OUT-03, OUT-04, SUP-03† | Done (13 of 15; CAP-02 and SUP-03 come in step 9) |
-| 3 | History and recovery | HIS-01, HIS-02, HIS-03, HIS-04†, HIS-06, CAP-07, PLT-04 | Done (6 of 7; HIS-04 comes in step 9) |
+| 2 | Dictation, Faithful diff and edit | CAP-01, CAP-02†, CAP-03, CAP-04, CAP-09, CAP-12, CAP-14, INS-01, INS-03, INS-04, OUT-01, OUT-02, OUT-03, OUT-04, SUP-03† | Done (CAP-02 and SUP-03 finished in step 9) |
+| 3 | History and recovery | HIS-01, HIS-02, HIS-03, HIS-04†, HIS-06, CAP-07, PLT-04 | Done (HIS-04 finished in step 9) |
 | 4 | Prompt Mode | CMD-01, CMD-02, CMD-03, OUT-07, PRV-06 | Done |
-| 5 | Billing with mock transactions | BIL-01, BIL-02, BIL-03, BIL-04†, BIL-05, BIL-06, BIL-08, BIL-10† | Done (6 of 8; BIL-04 and BIL-10 come in step 9) |
-| 6 | Settings | SET-01, SET-02, SET-03, SET-04†, DIC-01, DIC-03†, PRV-01, PRV-03, PRV-04 | Done (7 of 9; SET-04 and DIC-03 come later) |
-| 7 | Onboarding | ONB-02, ONB-03, ONB-04, ONB-05, ONB-06† | Done (4 of 5; ONB-06 comes later) |
-| 8 | Usage meter and team admin | LIM-01, LIM-02, LIM-03, LIM-04, TEM-01, TEM-02, TEM-03, TEM-04†, TEM-05†, ADM-01, ADM-02 | Done (9 of 11; TEM-04 and TEM-05 come next) |
-| 9 | Finish † items, part 1 | CAP-02, SUP-03, HIS-04, BIL-04, BIL-10 | Not started |
-| 10 | Finish † items, part 2 | SET-04, DIC-03, ONB-06, TEM-04, TEM-05 | Not started |
+| 5 | Billing with mock transactions | BIL-01, BIL-02, BIL-03, BIL-04†, BIL-05, BIL-06, BIL-08, BIL-10† | Done (6 of 8; BIL-04 and BIL-10 come in step 10) |
+| 6 | Settings | SET-01, SET-02, SET-03, SET-04†, DIC-01, DIC-03†, PRV-01, PRV-03, PRV-04 | Done (SET-04 and DIC-03 finished in step 9) |
+| 7 | Onboarding | ONB-02, ONB-03, ONB-04, ONB-05, ONB-06† | Done (ONB-06 finished in step 9) |
+| 8 | Usage meter and team admin | LIM-01, LIM-02, LIM-03, LIM-04, TEM-01, TEM-02, TEM-03, TEM-04†, TEM-05†, ADM-01, ADM-02 | Done (9 of 11; TEM-04 and TEM-05 come in step 10) |
+| 9 | Finish † items, part 1 | CAP-02, SUP-03, HIS-04, ONB-06, SET-04, DIC-03 | Done |
+| 10 | Finish † items, part 2 | BIL-04, BIL-10, TEM-04, TEM-05 | Not started |
 | 11 | Stretch D: Privacy center | PRV-02, PRV-05, PRV-07, PRV-08, PRV-09, CAP-06 | Not started |
 | 12 | Stretch B: Smart output, insertion and reliability | OUT-05, OUT-06, OUT-08, INS-02, INS-05, INS-06, CAP-08 | Not started |
 | 13 | Stretch A: Prompt and Command Mode extras | CMD-04, CMD-05, CMD-06, CMD-07, CMD-08, INS-07 | Not started |
@@ -144,3 +144,15 @@ With this step all 8 core flows work in a thin version: login and app shell, onb
 - Usage dashboard (ADM-01): words, active users, minutes saved and top apps, with "Admins see totals, never anyone's text."
 - Members and seats (ADM-02): a table with caption and header cells, role selects labelled with each name, sortable by name and last active.
 - `npm run check:logic` covers the week, counting, warnings, roles, invites and the single owner.
+
+### Step 9: Finish † items, part 1 (done)
+
+Done: CAP-02, SUP-03, HIS-04, ONB-06, SET-04, DIC-03. The step 9 and 10 rows were regrouped to match: BIL-04, BIL-10, TEM-04 and TEM-05 move to step 10.
+
+- Hands-free (CAP-02): double-tap the dictation hotkey (two taps within 400 ms) or the Hands-free button to start; a tap or the button stops it. The pill shows "Hands-free" and a timer. The clip plays, then silence is counted and it stops after 30 s, or 5 s with "Demo: auto-stop after 5 s". Esc cancels. A first short tap waits 400 ms before "Hold a little longer", so the 0.3 s rule never blocks the double tap. Start and stop are announced.
+- "Meaning changed" report (SUP-03): Report on the latest result and on every History entry with audio. A focus-trapped dialog with three reasons, an optional note and an unticked "Attach the raw and cleaned text". Reports are saved, the entry shows "Reported", and Help shows your report count.
+- Re-run (HIS-04): each History entry with audio has Re-run as Raw, Clean (today's level, dictionary, snippets and guard) or Prompt (the clip's prompt, or Goal only from the cleaned words). The result shows with the diff; replace the entry's text or keep the old one. Entries older than 7 days say "Audio deleted after 7 days. Text only." and keep Copy, Insert and Delete. Retry on "needs retry" stays. A "cube cuttle" entry from 3 days ago was added to the seed so a new dictionary word shows on re-run.
+- IDE extension (ONB-06): a setup step after the mic for code prompts or both, with Install for VS Code or Cursor (a short fake install, then Connected) and Skip for now. Settings, App tab has the same control and Remove. pro@ starts with it, demo@ without. Prompt Mode reads the open file only with the extension and consent; otherwise it says "Add the IDE extension for file context".
+- Per-app rules (SET-04): a Rules tab with default mode (Prompt only for Code editor and AI chat), clean-up level and "Turn dictation off" for each app. Dictate applies the rule on switching target and shows a line like "Rule for Email: Light clean-up". Dictation off blocks like the never-listen list with its own message. The onboarding defaults stay the fallback.
+- Snippets (DIC-03): a Snippets section on the Dictionary tab with three seeds (calendar link, address, standup template); add, edit, delete; a cue needs two words. The pipeline expands cues after the dictionary and before the guard, and the diff marks them "Snippet". New clip "Snippet cue".
+- `npm run check:logic` covers snippets, the 7-day audio rule, the goal-only prompt and the rules.

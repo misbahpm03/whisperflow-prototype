@@ -20,6 +20,9 @@ import { LISTEN_APPS, MICS } from "@/lib/mock/settings";
 import { playTone } from "@/lib/sound";
 import { SoftLanding, useWeekly } from "@/components/usage/usage";
 import { useAccount, useAppStore } from "@/lib/store";
+import { effectiveRule, ruleLine } from "@/lib/rules";
+import { Switch } from "@/components/settings/parts";
+import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 // Dictate (build step 2): CAP-01 hold to record, CAP-03 overlay, CAP-04 cancel, CAP-09 silence filter,
@@ -31,6 +34,10 @@ type Mode = "dictation" | "prompt";
 const EDITOR_CONTEXT = { file: SELECTION.file, startLine: SELECTION.startLine, endLine: SELECTION.endLine, nearby: SELECTION.nearby };
 
 const MIN_HOLD_MS = 300;
+// CAP-02: two taps of the hotkey within this many ms start hands-free; it stops after this much silence
+const DOUBLE_TAP_MS = 400;
+const SILENCE_STOP_MS = 30_000;
+const DEMO_SILENCE_MS = 5_000;
 const PROCESS_MS = 800;
 const LEVELS: { id: Level; label: string }[] = [
   { id: "off", label: "Off" },
@@ -60,12 +67,17 @@ export function DictateScreen() {
   const settings = account!.settings;
   const dictionary = account!.dictionary;
   const micName = MICS.find((m) => m.id === settings.mic.selected)?.name ?? "Built-in microphone";
-  const level = account?.settings.cleanupLevel ?? "standard";
+  const defaultLevel = account?.settings.cleanupLevel ?? "standard";
+  const snippets = account!.snippets;
   const hotkeys = account!.settings.hotkeys;
 
   const [clipId, setClipId] = useState(CLIPS[0].id);
   // ONB-02: the role answer picks the starting target
   const [app, setApp] = useState<AppId>(settings.defaultApp);
+  // SET-04: the app's rule wins; the onboarding defaults stay the fallback
+  const rule = effectiveRule(settings.rules, app, defaultLevel);
+  const level = rule.level;
+  const ruleText = ruleLine(settings.rules, app, targetLabel(app), defaultLevel);
   // the fields and cursor live in the store, so History can insert into the field that last had the cursor
   const { fields, cursor } = account!.dictate;
   const setFields = (fn: (f: Record<AppId, string>) => Record<AppId, string>) => setDictate((d) => ({ fields: fn(d.fields) }));
@@ -88,12 +100,23 @@ export function DictateScreen() {
 
   // refs so the key handlers and timers always see the current values
   // PRV-04: in an app on the never-listen list nothing is recorded, read or inserted
-  const blocked = settings.neverListen.includes(app);
+  const neverListen = settings.neverListen.includes(app);
+  const blocked = neverListen || rule.off;
+  const blockMsg = neverListen
+    ? `WhisperFlow doesn't listen in ${LISTEN_APPS.find((a) => a.id === app)?.label ?? targetLabel(app)}.`
+    : `Dictation is off in ${targetLabel(app)}.`;
   // LIM-04: at the Free limit the next dictation doesn't record; the one that crossed it already finished
   const { atLimit } = useWeekly();
   const [landing, setLanding] = useState(false);
-  const live = useRef({ phase, clipId, promptClipId, app, fields, cursor, level, latest, lastInsert, consent, dictionary, settings, blocked, atLimit });
-  live.current = { phase, clipId, promptClipId, app, fields, cursor, level, latest, lastInsert, consent, dictionary, settings, blocked, atLimit };
+  // CAP-02 hands-free
+  const [handsFreeOn, setHandsFreeOn] = useState(false);
+  const [demoStop, setDemoStop] = useState(false);
+  const handsFree = useRef(false);
+  const lastTap = useRef(0);
+  const ignoreUp = useRef(false);
+  const shortTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const live = useRef({ phase, clipId, promptClipId, app, fields, cursor, level, latest, lastInsert, consent, dictionary, settings, blocked, atLimit, snippets, rule, blockMsg, demoStop });
+  live.current = { phase, clipId, promptClipId, app, fields, cursor, level, latest, lastInsert, consent, dictionary, settings, blocked, atLimit, snippets, rule, blockMsg, demoStop };
   const timers = useRef<{ tick?: ReturnType<typeof setInterval>; process?: ReturnType<typeof setTimeout>; rest?: ReturnType<typeof setTimeout> }>({});
   const pressedAt = useRef(0);
   const holding = useRef(false);
@@ -125,8 +148,8 @@ export function DictateScreen() {
   /** Finish a dictation: clean-up, guard, silence filter, insert or keep, history. */
   const finish = useCallback(
     (clip: Clip, mode: "dictation" | "file") => {
-      const { level, app, dictionary } = live.current;
-      const r = processClip(clip, level, dictionary);
+      const { level, app, dictionary, snippets } = live.current;
+      const r = processClip(clip, level, dictionary, snippets);
       if (r.silent) {
         show("silent", "Didn't hear anything. Nothing was inserted.", 2600);
         return;
@@ -147,6 +170,7 @@ export function DictateScreen() {
         status,
         guardKept: r.guard.kept.length > 0,
         dict: r.dict,
+        snippets: r.snippets,
       });
       const appLabel = mode === "file" ? "File upload" : targetLabel(app);
       setPromptResult(null);
@@ -162,6 +186,7 @@ export function DictateScreen() {
         guarded: r.guard.guarded,
         kept: r.guard.kept,
         dict: r.dict,
+        snippets: r.snippets,
         status,
       });
       if (offline) {
@@ -226,13 +251,15 @@ export function DictateScreen() {
   const startRecording = useCallback((m: Mode = "dictation") => {
     if (holding.current || live.current.phase === "recording" || live.current.phase === "processing") return;
     if (live.current.blocked) {
-      setAnnounce(`WhisperFlow doesn't listen in ${targetLabel(live.current.app)}.`);
+      setAnnounce(live.current.blockMsg);
       return;
     }
     if (live.current.atLimit) {
       setLanding(true);
       return;
     }
+    // SET-04: a Prompt rule makes the main record button and hotkey record a prompt
+    if (m === "dictation" && live.current.rule.prompt) m = "prompt";
     if (m === "prompt") {
       if (!PROMPT_TARGETS.includes(live.current.app)) {
         setPromptHint(true);
@@ -244,7 +271,8 @@ export function DictateScreen() {
         setConsentOpen(true);
         return;
       }
-      promptMeta.current = { withContext: live.current.consent === "allowed", choices: {} };
+      // ONB-06: the open file is only read with the IDE extension and consent
+      promptMeta.current = { withContext: live.current.consent === "allowed" && live.current.settings.ideExtension, choices: {} };
     }
     setPromptHint(false);
     mode.current = m;
@@ -262,7 +290,11 @@ export function DictateScreen() {
     clearInterval(timers.current.tick);
     if (live.current.phase !== "recording") return;
     if (performance.now() - pressedAt.current < MIN_HOLD_MS) {
-      show("short", "Hold a little longer.", 1800);
+      // a tap: wait a moment in case a second tap follows (CAP-02 double tap), then say hold longer
+      lastTap.current = performance.now();
+      setPhase("idle");
+      clearTimeout(shortTimer.current);
+      shortTimer.current = setTimeout(() => show("short", "Hold a little longer.", 1800), DOUBLE_TAP_MS);
       return;
     }
     if (live.current.settings.behaviour.sounds) playTone("stop");
@@ -280,14 +312,56 @@ export function DictateScreen() {
     const p = live.current.phase;
     if (p !== "recording" && p !== "processing") return false;
     holding.current = false;
+    if (handsFree.current) {
+      handsFree.current = false;
+      setHandsFreeOn(false);
+    }
     stopTimers();
     setBusyFile(false);
     show("cancelled", "Cancelled. Nothing was inserted.", 2000);
     return true;
   }, [show]);
 
+  /** CAP-02: start hands-free. The clip plays, then silence is counted until the auto-stop. */
+  const startHandsFree = useCallback(() => {
+    if (handsFree.current || holding.current || live.current.phase === "processing") return;
+    if (live.current.blocked) return setAnnounce(live.current.blockMsg);
+    if (live.current.atLimit) return setLanding(true);
+    clearTimeout(shortTimer.current);
+    handsFree.current = true;
+    setHandsFreeOn(true);
+    mode.current = "dictation";
+    pressedAt.current = performance.now();
+    setElapsed(0);
+    if (live.current.settings.behaviour.sounds) playTone("start");
+    show("recording", `Hands-free on. Tap ${live.current.settings.hotkeys.record} or the Hands-free button to stop.`);
+    const clipMs = (findClip(live.current.clipId) ?? CLIPS[0]).durationMs;
+    timers.current.tick = setInterval(() => {
+      const t = performance.now() - pressedAt.current;
+      setElapsed(t);
+      if (t - clipMs >= (live.current.demoStop ? DEMO_SILENCE_MS : SILENCE_STOP_MS)) stopHandsFreeRef.current(true);
+    }, 100);
+  }, [show]);
+
+  const stopHandsFree = useCallback(
+    (auto = false) => {
+      if (!handsFree.current) return;
+      handsFree.current = false;
+      setHandsFreeOn(false);
+      clearInterval(timers.current.tick);
+      if (live.current.settings.behaviour.sounds) playTone("stop");
+      const secs = live.current.demoStop ? 5 : 30;
+      show("processing", auto ? `No speech for ${secs} seconds, so hands-free stopped. Processing.` : "Hands-free off. Processing.");
+      const clip = findClip(live.current.clipId) ?? CLIPS[0];
+      timers.current.process = setTimeout(() => finish(clip, "dictation"), PROCESS_MS);
+    },
+    [finish, show]
+  );
+  const stopHandsFreeRef = useRef(stopHandsFree);
+  stopHandsFreeRef.current = stopHandsFree;
+
   const pasteLast = useCallback(() => {
-    if (live.current.blocked) return notify.info(`WhisperFlow doesn't listen in ${targetLabel(live.current.app)}`, { description: "Nothing was pasted. Change it in Settings, Privacy." });
+    if (live.current.blocked) return notify.info(live.current.blockMsg, { description: "Nothing was pasted." });
     const last = account?.history.find((h) => h.mode === "dictation" || h.mode === "file");
     if (!last) return notify.info("Nothing to paste yet", { description: "Dictate something first." });
     const target = insertAtCursor(last.final);
@@ -311,10 +385,27 @@ export function DictateScreen() {
       }
       if (matchesHotkey(e, hotkeys.record)) {
         e.preventDefault();
-        if (!e.repeat) startRecording();
+        if (e.repeat) return;
+        // CAP-02: a tap while hands-free stops it; a second tap soon after a first one starts it
+        if (handsFree.current) {
+          ignoreUp.current = true;
+          stopHandsFree();
+          return;
+        }
+        if (performance.now() - lastTap.current < DOUBLE_TAP_MS) {
+          lastTap.current = 0;
+          ignoreUp.current = true;
+          startHandsFree();
+          return;
+        }
+        startRecording();
       }
     };
     const up = (e: KeyboardEvent) => {
+      if (ignoreUp.current && releasesHotkey(e, hotkeys.record)) {
+        ignoreUp.current = false;
+        return;
+      }
       if (holding.current && releasesHotkey(e, mode.current === "prompt" ? hotkeys.prompt : hotkeys.record)) stopRecording();
     };
     // a hold that loses the window (switching apps) ends like a release
@@ -327,9 +418,15 @@ export function DictateScreen() {
       removeEventListener("keyup", up);
       removeEventListener("blur", blur);
     };
-  }, [hotkeys, cancel, pasteLast, startRecording, stopRecording]);
+  }, [hotkeys, cancel, pasteLast, startRecording, stopRecording, startHandsFree, stopHandsFree]);
 
-  useEffect(() => () => stopTimers(), []);
+  useEffect(
+    () => () => {
+      stopTimers();
+      clearTimeout(shortTimer.current);
+    },
+    []
+  );
 
   /** Re-insert: replace the last insertion in its field, or insert at the cursor (OUT-03). */
   const reinsert = (text: string) => {
@@ -383,7 +480,7 @@ export function DictateScreen() {
   /** CMD-01 Insert: the whole prompt, once, at the cursor of the editor's agent chat or the AI chat. */
   const insertPrompt = (text: string) => {
     if (!promptResult) return;
-    if (blocked) return notify.info(`WhisperFlow doesn't listen in ${targetLabel(app)}`, { description: "Nothing was inserted." });
+    if (blocked) return notify.info(blockMsg, { description: "Nothing was inserted." });
     if (!PROMPT_TARGETS.includes(app)) {
       return notify.error("Switch to Code editor or AI chat", "pasting-fails", { description: "A prompt goes into an AI tool's text field." });
     }
@@ -446,7 +543,7 @@ export function DictateScreen() {
     silent: "Didn't hear anything",
     short: "Hold a little longer",
   };
-  const blockedLabel = LISTEN_APPS.find((a) => a.id === app)?.label ?? targetLabel(app);
+  const silenceMs = Math.max(0, elapsed - clip.durationMs);
 
   return (
     <div className="max-w-6xl">
@@ -503,7 +600,8 @@ export function DictateScreen() {
                   type="button"
                   role="radio"
                   aria-checked={level === l.id}
-                  onClick={() => setCleanupLevel(l.id)}
+                  aria-disabled={rule.levelFromRule}
+                  onClick={() => !rule.levelFromRule && setCleanupLevel(l.id)}
                   className={cn(
                     "min-h-11 rounded-full px-4 text-sm font-medium transition-colors duration-150",
                     level === l.id ? "bg-ink text-sky" : "text-muted-foreground hover:text-ink"
@@ -516,12 +614,22 @@ export function DictateScreen() {
             <p className="mt-2 text-sm text-muted-foreground">
               {level === "off" ? "Your words exactly as heard." : level === "light" ? "Removes ums and fixes punctuation." : "Also tidies sentences, keeping your words."}
             </p>
+            {ruleText && (
+              <p role="status" className="mt-2 text-sm text-ink">
+                {ruleText}.{" "}
+                <Link href="/settings#rules" className="m-link font-medium">
+                  Change rules
+                </Link>
+              </p>
+            )}
           </fieldset>
 
           {landing && atLimit && <SoftLanding />}
           {blocked && (
             <p role="status" className="rounded-xl bg-[#f6e3c6] px-4 py-3 text-sm font-medium text-ink ring-1 ring-amber/40">
-              WhisperFlow doesn&apos;t listen in {blockedLabel}. Nothing is recorded, read or inserted here. Change it in Settings, Privacy.
+              {neverListen
+                ? `${blockMsg} Nothing is recorded, read or inserted here. Change it in Settings, Privacy.`
+                : `${blockMsg} Nothing is recorded or inserted here. Change it in Settings, Rules.`}
             </p>
           )}
           <div className="flex flex-col items-center gap-3 rounded-2xl bg-surface px-4 py-6 ring-1 ring-line">
@@ -538,7 +646,7 @@ export function DictateScreen() {
                 blocked && "cursor-not-allowed opacity-50 shadow-none"
               )}
             >
-              {recording ? "Recording" : "Hold to record"}
+              {handsFreeOn ? "Hands-free" : recording ? "Recording" : rule.prompt ? "Hold to record a prompt" : "Hold to record"}
             </button>
             <p id={`${ids.clip}-hint`} className="text-center text-sm leading-relaxed text-muted-foreground">
               Hold the button, or hold <kbd className="font-mono text-ink">{hotkeys.record}</kbd> anywhere on this page.
@@ -547,10 +655,31 @@ export function DictateScreen() {
               <kbd className="font-mono text-ink">{hotkeys.pasteLast}</kbd> pastes your last dictation.
             </p>
             <p className="text-xs text-muted-foreground">Mic: {micName}</p>
+            {/* CAP-02 hands-free: double-tap the hotkey or use this toggle */}
+            <div className="w-full border-t border-line pt-3">
+              <button
+                type="button"
+                aria-pressed={handsFreeOn}
+                disabled={blocked}
+                onClick={() => (handsFreeOn ? stopHandsFree() : startHandsFree())}
+                className={cn(
+                  "flex min-h-11 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold",
+                  handsFreeOn ? "bg-ink text-sky" : "border border-[var(--line-strong)] text-ink",
+                  blocked && "cursor-not-allowed opacity-50"
+                )}
+              >
+                {handsFreeOn ? `Hands-free on, ${Math.floor(elapsed / 1000)} s. Stop` : "Hands-free"}
+              </button>
+              <p className="mt-2 text-center text-xs text-muted-foreground">
+                Or double-tap <kbd className="font-mono text-ink">{hotkeys.record}</kbd>. Stops after {demoStop ? 5 : 30} s of silence.
+                {handsFreeOn && silenceMs > 0 && ` Silence: ${Math.floor(silenceMs / 1000)} s.`}
+              </p>
+              <Switch label="Demo: auto-stop after 5 s" checked={demoStop} onChange={setDemoStop} />
+            </div>
             {/* SET-03: with the overlay off, the status shows here */}
             {!settings.behaviour.overlay && (
               <p role="status" className="rounded-full bg-sky px-3 py-1 text-sm font-medium text-ink">
-                {STATUS[phase]}
+                {handsFreeOn ? "Hands-free" : STATUS[phase]}
                 {phase === "recording" && ` · ${Math.floor(elapsed / 1000)} s`}
               </p>
             )}
@@ -612,7 +741,20 @@ export function DictateScreen() {
             )}
             <p className="text-xs text-muted-foreground">
               Editor context:{" "}
-              {consent === "allowed" ? "allowed, read only while you hold the hotkey" : consent === "denied" ? "not shared" : "asks the first time"}
+              {!settings.ideExtension ? (
+                <>
+                  needs the IDE extension.{" "}
+                  <Link href="/settings#app" className="m-link">
+                    Add the IDE extension for file context
+                  </Link>
+                </>
+              ) : consent === "allowed" ? (
+                "allowed, read only while you hold the hotkey"
+              ) : consent === "denied" ? (
+                "not shared"
+              ) : (
+                "asks the first time"
+              )}
             </p>
           </section>
 
@@ -649,7 +791,9 @@ export function DictateScreen() {
         {promptResult ? (
           <PromptCard key={promptResult.entryId} result={promptResult} onInsert={insertPrompt} onChoose={chooseFile} onCopy={(t) => void copyText(t)} />
         ) : latest ? (
-          <ResultCard key={latest.entryId} latest={latest} onCopy={(t) => void copyText(t)} onReinsert={reinsert} />
+          <ResultCard
+            key={latest.entryId}
+            latest={{ ...latest, reported: account?.history.find((h) => h.id === latest.entryId)?.reported }} onCopy={(t) => void copyText(t)} onReinsert={reinsert} />
         ) : (
           <p className="text-sm text-muted-foreground">Your result shows here after your first dictation.</p>
         )}
@@ -677,6 +821,7 @@ export function DictateScreen() {
         doneText={doneText}
         hotkey={hotkeys.record}
         prompt={mode.current === "prompt"}
+        handsFree={handsFreeOn}
         pos={account?.overlay ?? null}
         onMove={(p) => setOverlay(p)}
       />

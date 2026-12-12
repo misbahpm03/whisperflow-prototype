@@ -7,7 +7,7 @@ import { ACCOUNTS, findAccount, type Plan, type Role } from "@/lib/mock/accounts
 import { FREE, seedPro, type BillingState } from "@/lib/billing";
 import { seedHistory } from "@/lib/mock/history";
 import type { PlanId } from "@/lib/mock/plans";
-import { SEED_NEVER_LISTEN, SEED_TERMS, type Term } from "@/lib/mock/settings";
+import { SEED_NEVER_LISTEN, SEED_SNIPPETS, SEED_TERMS, type Term } from "@/lib/mock/settings";
 import type { Replacement } from "@/lib/dictionary";
 import { seedUsage, type Usage } from "@/lib/usage";
 import type { Team } from "@/lib/team";
@@ -38,7 +38,26 @@ export type HistoryEntry = {
   guardKept: boolean;
   /** DIC-01: what the dictionary replaced, for the "From your dictionary" mark */
   dict?: Replacement[];
+  /** DIC-03: snippets that expanded */
+  snippets?: { cue: string; text: string }[];
+  /** SUP-03: the user sent a "meaning changed" report on it */
+  reported?: boolean;
 };
+
+/** SUP-03: content is attached only when the user ticks the box */
+export type Report = {
+  id: string;
+  at: string;
+  entryId: string;
+  reason: "meaning" | "word" | "format";
+  note: string;
+  attached: { raw: string; cleaned: string } | null;
+};
+
+import type { AppRule } from "@/lib/rules";
+export type { AppRule };
+/** SET-04: a rule per target app */
+export const DEFAULT_RULE: AppRule = { mode: "dictation", level: "default", off: false };
 
 export type HistoryStatus = "inserted" | "not inserted" | "needs retry" | "retrying" | "offline" | "retried";
 
@@ -64,6 +83,10 @@ export type Settings = {
   training: boolean;
   /** PRV-04: app ids where WhisperFlow never records, reads context or inserts */
   neverListen: string[];
+  /** ONB-06: the VS Code or Cursor extension that gives Prompt Mode the open file */
+  ideExtension: boolean;
+  /** SET-04: per-app rules; the onboarding defaults stay the fallback */
+  rules: Record<AppId, AppRule>;
 };
 
 export type AccountState = {
@@ -75,6 +98,10 @@ export type AccountState = {
   settings: Settings;
   /** DIC-01: the personal dictionary */
   dictionary: Term[];
+  /** DIC-03 */
+  snippets: { id: string; cue: string; text: string }[];
+  /** SUP-03 */
+  reports: Report[];
   /** CAP-03: where the overlay pill was dragged, in px from the top left; null is the default spot */
   overlay: { x: number; y: number } | null;
   history: HistoryEntry[];
@@ -122,6 +149,8 @@ type Store = Persisted & {
   /** change any settings of the signed-in account */
   updateSettings: (fn: (s: Settings) => Partial<Settings>) => void;
   setDictionary: (fn: (terms: Term[]) => Term[]) => void;
+  setSnippets: (fn: (s: AccountState["snippets"]) => AccountState["snippets"]) => void;
+  addReport: (r: Omit<Report, "id" | "at">) => void;
   setOnboardingDone: (done: boolean) => void;
   updateUsage: (fn: (u: Usage) => Usage) => void;
   updateTeam: (fn: (t: Team | null) => Team | null) => void;
@@ -156,7 +185,12 @@ export function seedAccount(email: string): AccountState {
       behaviour: { sounds: true, overlay: true, launchAtLogin: true, menuBar: true },
       training: false,
       neverListen: [...SEED_NEVER_LISTEN],
+      // pro@ already has the extension; demo@ adds it in onboarding
+      ideExtension: a.plan === "pro",
+      rules: { chat: { ...DEFAULT_RULE }, email: { ...DEFAULT_RULE }, code: { ...DEFAULT_RULE }, ai: { ...DEFAULT_RULE }, page: { ...DEFAULT_RULE } },
     },
+    snippets: SEED_SNIPPETS.map((x, i) => ({ ...x, id: `snip-${i + 1}` })),
+    reports: [],
     dictionary: SEED_TERMS.map((t, i) => ({ ...t, id: `term-${i + 1}` })),
     overlay: null,
     history,
@@ -262,6 +296,12 @@ export const useAppStore = create<Store>()(
       setPromptConsent: (c) => patchMe(set, get, (a) => ({ settings: { ...a.settings, promptConsent: c } })),
       updateSettings: (fn) => patchMe(set, get, (a) => ({ settings: { ...a.settings, ...fn(a.settings) } })),
       setDictionary: (fn) => patchMe(set, get, (a) => ({ dictionary: fn(a.dictionary) })),
+      setSnippets: (fn) => patchMe(set, get, (a) => ({ snippets: fn(a.snippets) })),
+      addReport: (r) =>
+        patchMe(set, get, (a) => ({
+          reports: [{ ...r, id: crypto.randomUUID(), at: new Date(Date.now() + get().clockOffsetDays * 864e5).toISOString() }, ...a.reports],
+          history: a.history.map((h) => (h.id === r.entryId ? { ...h, reported: true } : h)),
+        })),
       setOnboardingDone: (done) => patchMe(set, get, () => ({ onboardingDone: done })),
       updateUsage: (fn) => patchMe(set, get, (a) => ({ usage: fn(a.usage) })),
       updateTeam: (fn) => patchMe(set, get, (a) => ({ team: fn(a.team) })),
@@ -305,6 +345,7 @@ export const useAppStore = create<Store>()(
                   hotkeys: { ...seed.settings.hotkeys, ...saved.settings?.hotkeys },
                   mic: { ...seed.settings.mic, ...saved.settings?.mic },
                   behaviour: { ...seed.settings.behaviour, ...saved.settings?.behaviour },
+                  rules: { ...seed.settings.rules, ...saved.settings?.rules },
                 },
                 dictate: { ...seed.dictate, ...saved.dictate },
               }

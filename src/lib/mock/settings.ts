@@ -42,3 +42,10 @@ export const PROVIDERS = {
   speech: { name: "Speech-to-text API, zero retention", region: "EU (Frankfurt)" },
   cleanup: { name: "Language model API, zero retention", region: "EU (Frankfurt)" },
 };
+
+// DIC-03: three seeded snippets; the cue is what you say, the text is what lands
+export const SEED_SNIPPETS: { cue: string; text: string }[] = [
+  { cue: "my calendar link", text: "https://cal.example/sam/30min" },
+  { cue: "my address", text: "Tinroof Studio, Lakeside Road, Dhanmondi" },
+  { cue: "standup template", text: "Yesterday:\nToday:\nBlockers:" },
+];

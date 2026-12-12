@@ -6,15 +6,17 @@ import { DictionaryPanel } from "@/components/settings/dictionary-panel";
 import { HotkeysPanel } from "@/components/settings/hotkeys-panel";
 import { MicPanel } from "@/components/settings/mic-panel";
 import { PrivacyPanel } from "@/components/settings/privacy-panel";
+import { RulesPanel } from "@/components/settings/rules-panel";
+import { SnippetsPanel } from "@/components/settings/snippets-panel";
 import { useAccount } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 // Settings (build step 6). WAI-ARIA tabs with arrow keys; the tab lives in the URL hash so a refresh keeps it.
-// SET-04 per-app rules come later as a "Rules" tab after App.
 const TABS = [
   { id: "hotkeys", label: "Hotkeys" },
   { id: "mic", label: "Mic" },
   { id: "app", label: "App" },
+  { id: "rules", label: "Rules" },
   { id: "dictionary", label: "Dictionary" },
   { id: "privacy", label: "Privacy" },
 ] as const;
@@ -85,7 +87,13 @@ export function SettingsScreen() {
         {tab === "hotkeys" && <HotkeysPanel onSay={onSay} />}
         {tab === "mic" && <MicPanel />}
         {tab === "app" && <AppPanel />}
-        {tab === "dictionary" && <DictionaryPanel />}
+        {tab === "rules" && <RulesPanel />}
+        {tab === "dictionary" && (
+          <div className="space-y-6">
+            <DictionaryPanel />
+            <SnippetsPanel />
+          </div>
+        )}
         {tab === "privacy" && <PrivacyPanel />}
       </div>
       <p aria-live="polite" className="sr-only">

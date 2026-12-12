@@ -1,4 +1,4 @@
-// About 25 seed history entries per account over the last two weeks (docs/prototype-scope.md flow 5, step 3).
+// About 26 seed history entries per account over the last two weeks (docs/prototype-scope.md flow 5, step 3).
 // One "needs retry" and one "not inserted" drive the banner; two mention an invoice for the "invoice" search.
 // Times are built relative to the moment of seeding, so Reset demo data always gives a fresh two weeks.
 
@@ -25,6 +25,7 @@ const SEED: Seed[] = [
   { daysAgo: 1, at: "11:03", app: "page", level: "off", raw: "notes from the call, client wants the export button back", final: "notes from the call, client wants the export button back", status: "not inserted" },
   { daysAgo: 2, at: "15:30", app: "email", level: "standard", raw: "hi Sam, thanks for the quick turnaround, um, the new copy works for us", final: "Hi Sam, thanks for the quick turnaround. The new copy works for us." },
   { daysAgo: 2, at: "10:18", app: "chat", level: "light", raw: "um, heading to lunch, back in 30", final: "Heading to lunch, back in 30." },
+  { daysAgo: 3, at: "19:20", app: "code", level: "standard", raw: "um, run cube cuttle get pods on staging", final: "Run cube cuttle get pods on staging." },
   { daysAgo: 3, at: "18:05", app: "code", level: "standard", raw: "add a test for the empty cart case", final: "Add a test for the empty cart case." },
   { daysAgo: 3, at: "13:47", app: "ai", level: "standard", raw: "write a short summary of this pull request for the changelog, uh, keep it under 50 words", final: "Write a short summary of this pull request for the changelog. Keep it under 50 words." },
   { daysAgo: 4, at: "16:12", app: "email", level: "standard", raw: "hi Rafi, we can't move the launch, um, marketing already booked the slot for Thursday", final: "Hi Rafi, we can't move the launch. Marketing already booked the slot for Thursday." },

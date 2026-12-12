@@ -18,6 +18,7 @@ export function ChangesPanel({
   final,
   guarded,
   dict = [],
+  snippets = [],
   onReinsert,
   reinsertLabel = "Re-insert",
 }: {
@@ -27,6 +28,8 @@ export function ChangesPanel({
   guarded: Guarded[];
   /** DIC-01: words your dictionary put in, marked "From your dictionary" */
   dict?: Replacement[];
+  /** DIC-03: snippet text, marked "Snippet" */
+  snippets?: { cue: string; text: string }[];
   onReinsert: (text: string) => void;
   reinsertLabel?: string;
 }) {
@@ -36,6 +39,8 @@ export function ChangesPanel({
   const diff = useMemo(() => diffWords(raw, final), [raw, final]);
   const guardKeys = useMemo(() => new Set(guarded.flatMap((g) => g.text.split(/\s+/).map(key))), [guarded]);
   const dictKeys = useMemo(() => new Set(dict.flatMap((d) => d.to.split(/\s+/).map(key))), [dict]);
+  const snipWords = useMemo(() => new Set(snippets.flatMap((x) => x.text.split(/\s+/).filter(Boolean))), [snippets]);
+  const isSnip = (w: string) => snipWords.has(w) || snipWords.has(w.replace(/[.,!?]$/, ""));
 
   const pick = (v: "raw" | "clean") => {
     setUse(v);
@@ -48,6 +53,7 @@ export function ChangesPanel({
       <p className="text-sm text-muted-foreground">
         {diff.removed} removed, {diff.changed} changed, {diff.added} added. Guarded words are underlined in green.
         {dict.length > 0 && " Words in blue are from your dictionary."}
+        {snippets.length > 0 && " Text with a dashed outline is a snippet."}
       </p>
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         <div>
@@ -78,15 +84,16 @@ export function ChangesPanel({
             {diff.clean.map((w, i) => (
               <span key={i}>
                 <span
-                  title={dictKeys.has(key(w.text)) ? "From your dictionary" : undefined}
+                  title={isSnip(w.text) ? "Snippet" : dictKeys.has(key(w.text)) ? "From your dictionary" : undefined}
                   className={cn(
                     (w.status === "changed" || w.status === "added") && "rounded-sm bg-amber-soft",
                     dictKeys.has(key(w.text)) && "rounded-sm bg-[#d9e8f6] px-0.5",
+                    isSnip(w.text) && "rounded-sm px-0.5 outline-1 outline-ink/50 outline-dashed",
                     guardClass(w.text)
                   )}
                 >
                   {w.text}
-                  {dictKeys.has(key(w.text)) && <span className="sr-only"> (from your dictionary)</span>}
+                  {isSnip(w.text) ? <span className="sr-only"> (snippet)</span> : dictKeys.has(key(w.text)) && <span className="sr-only"> (from your dictionary)</span>}
                 </span>{" "}
               </span>
             ))}

@@ -4,6 +4,9 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ChangesPanel } from "@/components/dictate/changes-panel";
 import { DataReceipt } from "@/components/dictate/data-receipt";
+import { ReportButton } from "@/components/dictate/report-button";
+import { RerunPanel } from "@/components/history/rerun-panel";
+import { audioKept, type RerunKind } from "@/lib/rerun";
 import { STATUS_LABEL, StatusBadge } from "@/components/dictate/status-badge";
 import {
   AlertDialog,
@@ -54,6 +57,7 @@ export function HistoryScreen() {
   const [shown, setShown] = useState(PAGE);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [openDiff, setOpenDiff] = useState<string | null>(null);
+  const [rerun, setRerun] = useState<{ id: string; kind: RerunKind } | null>(null);
   const [confirmAll, setConfirmAll] = useState(false);
   const [announce, setAnnounce] = useState("");
   const ids = { q: useId(), app: useId(), range: useId() };
@@ -250,6 +254,8 @@ export function HistoryScreen() {
                   {g.entries.map((h) => {
                     const t = time(h.at);
                     const open = openDiff === h.id;
+                    // HIS-04: audio is kept 7 days; after that only Copy and Insert (and Delete) are left
+                    const hasAudio = audioKept(h.at, clock);
                     return (
                       <li key={h.id} className="overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
                         <div className="flex gap-3 px-4 py-4 sm:px-5">
@@ -286,9 +292,12 @@ export function HistoryScreen() {
                                 )
                               )}
                             </p>
-                            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
+                            {!hasAudio && <p className="mt-2 text-sm text-muted-foreground">Audio deleted after 7 days. Text only.</p>}
+                            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
                               {[
-                                { label: "What AI changed", aria: `What AI changed in the entry from ${t}`, on: () => setOpenDiff(open ? null : h.id), expanded: open },
+                                ...(hasAudio
+                                  ? [{ label: "What AI changed", aria: `What AI changed in the entry from ${t}`, on: () => setOpenDiff(open ? null : h.id), expanded: open }]
+                                  : []),
                                 { label: "Copy", aria: `Copy entry from ${t}`, on: () => void copy(h) },
                                 { label: "Insert", aria: `Insert entry from ${t}`, on: () => insert(h.final) },
                                 ...(h.status === "needs retry" ? [{ label: "Retry", aria: `Retry entry from ${t}`, on: () => retry(h) }] : []),
@@ -306,7 +315,31 @@ export function HistoryScreen() {
                                 </button>
                               ))}
                               <DataReceipt mode={h.mode} />
+                              {hasAudio && <ReportButton entryId={h.id} raw={h.raw} cleaned={h.final} reported={h.reported} />}
                             </div>
+                            {hasAudio && (
+                              <div role="group" aria-label={`Re-run entry from ${t}`} className="mt-2 flex flex-wrap items-center gap-2">
+                                <span className="text-sm text-muted-foreground">Re-run as</span>
+                                {(["raw", "clean", "prompt"] as const).map((k) => (
+                                  <button
+                                    key={k}
+                                    type="button"
+                                    aria-pressed={rerun?.id === h.id && rerun.kind === k}
+                                    aria-label={`Re-run entry from ${t} as ${k === "raw" ? "Raw" : k === "clean" ? "Clean" : "Prompt"}`}
+                                    onClick={() => {
+                                      setOpenDiff(null);
+                                      setRerun(rerun?.id === h.id && rerun.kind === k ? null : { id: h.id, kind: k });
+                                    }}
+                                    className={cn(
+                                      "min-h-11 rounded-full border px-4 text-sm font-medium",
+                                      rerun?.id === h.id && rerun.kind === k ? "border-ink bg-ink text-sky" : "border-[var(--line-strong)] text-ink"
+                                    )}
+                                  >
+                                    {k === "raw" ? "Raw" : k === "clean" ? "Clean" : "Prompt"}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
                           </div>
                         </div>
                         {open && (
@@ -315,10 +348,12 @@ export function HistoryScreen() {
                             final={h.final}
                             guarded={splitSentences(h.raw).flatMap(findGuarded)}
                             dict={h.dict}
+                            snippets={h.snippets}
                             onReinsert={insert}
                             reinsertLabel="Insert this version"
                           />
                         )}
+                        {rerun?.id === h.id && hasAudio && <RerunPanel entry={h} kind={rerun.kind} onClose={() => setRerun(null)} />}
                       </li>
                     );
                   })}

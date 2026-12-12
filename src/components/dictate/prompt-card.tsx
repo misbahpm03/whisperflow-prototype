@@ -8,7 +8,8 @@ import { Card } from "@/components/ui/card";
 import { basename } from "@/lib/file-match";
 import type { PromptClip } from "@/lib/mock/clips";
 import type { BuiltPrompt, SectionKey } from "@/lib/prompt";
-import type { HistoryStatus } from "@/lib/store";
+import Link from "next/link";
+import { useAccount, type HistoryStatus } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 export type PromptResult = { entryId: string; clip: PromptClip; built: BuiltPrompt; status: HistoryStatus; appLabel: string; edited: string | null };
@@ -78,6 +79,7 @@ export function PromptCard({
   onCopy: (text: string) => void;
 }) {
   const { built, clip } = result;
+  const ideExtension = useAccount()?.settings.ideExtension ?? false;
   const [active, setActive] = useState<SectionKey | null>(null);
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(result.edited ?? built.text);
@@ -142,7 +144,19 @@ export function PromptCard({
               )}
             </div>
           ) : (
-            <span className="text-sm text-muted-foreground">No editor context: you chose Not now.</span>
+            // ONB-06: without the IDE extension Prompt Mode works without the open file
+            <span className="text-sm text-muted-foreground">
+              {ideExtension ? (
+                "No editor context: you chose Not now."
+              ) : (
+                <>
+                  No editor context.{" "}
+                  <Link href="/settings#app" className="m-link font-medium text-ink">
+                    Add the IDE extension for file context
+                  </Link>
+                </>
+              )}
+            </span>
           )}
         </div>
 

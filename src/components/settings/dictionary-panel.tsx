@@ -156,7 +156,6 @@ export function DictionaryPanel() {
           )
         )}
       </ul>
-      {/* DIC-03 snippets come in a later step, as their own section below the dictionary */}
     </Panel>
   );
 }

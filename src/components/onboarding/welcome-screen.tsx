@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChangesPanel } from "@/components/dictate/changes-panel";
 import { MicStep } from "@/components/onboarding/mic-step";
+import { IdeExtension } from "@/components/onboarding/ide-extension";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { countWords, processClip, type Level } from "@/lib/dictation";
@@ -19,11 +20,12 @@ import { cn } from "@/lib/utils";
 // Onboarding (build step 7): role picker (ONB-02), permissions and hotkey check (ONB-03), mic level test (ONB-04),
 // guided first dictation (ONB-05). A focused page outside the app shell.
 
-const STEPS = [
+const ALL_STEPS = [
   { id: "role", title: "What do you mostly write?" },
   { id: "permissions", title: "Let WhisperFlow hear you and type for you" },
   { id: "mic", title: "Check your microphone" },
-  // ONB-06 (install the IDE extension) comes in a later step, here after the mic step
+  // ONB-06: only for people who write code prompts
+  { id: "ide", title: "Add the editor extension" },
   { id: "practice", title: "Try your first dictation" },
 ] as const;
 
@@ -68,6 +70,8 @@ export function WelcomeScreen() {
     if (finished) setFlash("You're set up");
     router.push("/dictate");
   };
+  const writes = account.settings.writes;
+  const STEPS = ALL_STEPS.filter((s) => s.id !== "ide" || writes === "code" || writes === "both");
   const last = step === STEPS.length - 1;
 
   return (
@@ -79,7 +83,7 @@ export function WelcomeScreen() {
         </p>
       </header>
       <div className="mx-auto max-w-2xl px-4 pb-16 sm:px-8">
-        <ol aria-hidden className="mt-2 grid grid-cols-4 gap-2">
+        <ol aria-hidden className="mt-2 grid gap-2" style={{ gridTemplateColumns: `repeat(${STEPS.length}, minmax(0, 1fr))` }}>
           {STEPS.map((s, i) => (
             <li key={s.id} className={cn("h-1.5 rounded-full", i <= step ? "bg-amber" : "bg-[#c9d6e6]")} />
           ))}
@@ -97,6 +101,12 @@ export function WelcomeScreen() {
             {STEPS[step].id === "role" && <RoleStep />}
             {STEPS[step].id === "permissions" && <PermissionsStep />}
             {STEPS[step].id === "mic" && <MicStep />}
+            {STEPS[step].id === "ide" && (
+              <div className="space-y-4">
+                <p className="text-muted-foreground">Add the VS Code or Cursor extension so Prompt Mode can see your open file.</p>
+                <IdeExtension onSkip={() => setStep(step + 1)} />
+              </div>
+            )}
             {STEPS[step].id === "practice" && <PracticeStep />}
           </section>
 
