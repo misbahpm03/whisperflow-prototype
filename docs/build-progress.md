@@ -15,7 +15,7 @@ The scope numbers the stretch batches 9 to 19. This list numbers them 11 to 21, 
 | 5 | Billing with mock transactions | BIL-01, BIL-02, BIL-03, BIL-04†, BIL-05, BIL-06, BIL-08, BIL-10† | Done (6 of 8; BIL-04 and BIL-10 come in step 9) |
 | 6 | Settings | SET-01, SET-02, SET-03, SET-04†, DIC-01, DIC-03†, PRV-01, PRV-03, PRV-04 | Done (7 of 9; SET-04 and DIC-03 come later) |
 | 7 | Onboarding | ONB-02, ONB-03, ONB-04, ONB-05, ONB-06† | Done (4 of 5; ONB-06 comes later) |
-| 8 | Usage meter and team admin | LIM-01, LIM-02, LIM-03, LIM-04, TEM-01, TEM-02, TEM-03, TEM-04†, TEM-05†, ADM-01, ADM-02 | Not started |
+| 8 | Usage meter and team admin | LIM-01, LIM-02, LIM-03, LIM-04, TEM-01, TEM-02, TEM-03, TEM-04†, TEM-05†, ADM-01, ADM-02 | Done (9 of 11; TEM-04 and TEM-05 come next) |
 | 9 | Finish † items, part 1 | CAP-02, SUP-03, HIS-04, BIL-04, BIL-10 | Not started |
 | 10 | Finish † items, part 2 | SET-04, DIC-03, ONB-06, TEM-04, TEM-05 | Not started |
 | 11 | Stretch D: Privacy center | PRV-02, PRV-05, PRV-07, PRV-08, PRV-09, CAP-06 | Not started |
@@ -125,3 +125,22 @@ Done: ONB-02, ONB-03, ONB-04, ONB-05. Left for later: ONB-06 (IDE extension step
 - Permissions (ONB-03): Microphone and Accessibility, each with Grant (a short fake progress, then a green tick), Deny (an amber state with the permissions help guide; Next still works) and "Open System Settings (mock)". Then a real test of the dictation hotkey from the store, and "Simulate a blocked hotkey" with the Secure Input warning and the hotkey-blocked guide.
 - Mic (ONB-04), the one real audio feature: the mock mic list and a live level bar from getUserMedia and an AnalyserNode, role="meter". Quiet for 3 seconds shows "We can barely hear you." If the browser blocks the mic, a sample level moves with "Mic blocked by the browser". Tracks stop and the audio context closes when leaving the step. Reduced motion shows the level as a number.
 - First dictation (ONB-05): the guard clip as the sentence to say, Hold to record (button, Space or Enter, or the hotkey) through the real pipeline (level, dictionary, meaning guard), the diff open, a line that "can't" and "$400" were kept, saved to History from "In this page". Finish shows "You're set up" on Dictate.
+
+### Step 8: Usage meter and team admin (done)
+
+Done: LIM-01, LIM-02, LIM-03, LIM-04, TEM-01, TEM-02, TEM-03, ADM-01, ADM-02. Left for the next step: TEM-04 (shared dictionary and snippets) and TEM-05 (leaving or removing), each with its section on /team.
+
+With this step all 8 core flows work in a thin version: login and app shell, onboarding, dictate, history and recovery, Prompt Mode, settings, plan and billing, and the usage meter with team admin.
+
+- Word counter (LIM-01), `src/lib/usage.ts`: this week's words are History entries that delivered text (inserted, not inserted, retried) since Monday 00:00 local time on the demo clock, plus a per-account adjustment that only counts in the week it was made for. demo@ starts at exactly 1,200 of 2,000. Cancelled, silent, failed and still-retrying dictations don't count. The limit applies only to Free; trial, Pro and Team have none.
+- Meter (LIM-02): in the top bar ("1,200 of 2,000 words this week", amber bar with ticks at 80% and 95%, "Resets Monday" on hover or focus; "1,200 / 2,000" on phones), "No weekly limit" on paid plans, and a card on /billing for Free. It updates after each dictation.
+- Judge tools "Add 250 words": 1,450, 1,700, 1,950, 2,200.
+- Warnings (LIM-03): one toast at 80% and one at 95%, saved per week so a reload doesn't repeat them; a new week clears them.
+- Soft landing (LIM-04): the dictation that crosses the limit finishes and inserts; the next one on Dictate (dictation, Prompt Mode or file) doesn't record and shows the reset time, Upgrade and Start free trial. Paste-last and History copy and insert still work. Upgrading or starting the trial lifts the block at once.
+- Team seed (`src/lib/mock/team.ts`): pro@ owns "Tinroof": owner, 1 admin, 4 members (one invited), 5 shared terms, weekly totals. Team shows in the nav for Pro and trial users and anyone on a team.
+- Create a team (TEM-01): a Pro or trial user with no team names one and becomes owner; its totals start from their own week.
+- Invite (TEM-02): several emails at once, validated, with a clear message for anyone already on the team; copy the invite link. Invites expire 14 days out and have "Accept as this person (demo)".
+- Roles (TEM-03), `src/lib/team.ts`: owner and admins invite and change roles; members see the page read-only with who to ask. Exactly one owner: making someone owner asks to confirm and moves the old owner to admin. "View as member (demo)" switch.
+- Usage dashboard (ADM-01): words, active users, minutes saved and top apps, with "Admins see totals, never anyone's text."
+- Members and seats (ADM-02): a table with caption and header cells, role selects labelled with each name, sortable by name and last active.
+- `npm run check:logic` covers the week, counting, warnings, roles, invites and the single owner.

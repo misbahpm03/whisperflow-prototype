@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import { useRouter } from "next/navigation";
 import { failNextRenewal } from "@/lib/billing";
+import { addWords, weeklyWords } from "@/lib/usage";
 import { now } from "@/lib/clock";
 import { cn } from "@/lib/utils";
 import { notify } from "@/lib/notify";
@@ -10,9 +11,7 @@ import { useOnline } from "@/lib/online";
 import { useAppStore } from "@/lib/store";
 
 // The Judge tools drawer from docs/prototype-scope.md section 2. Buttons arrive with the steps that need them.
-const LATER = [
-  { label: "Add 250 words", step: 8 },
-];
+const LATER: { label: string; step: number }[] = [];
 
 export function JudgeTools() {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -24,6 +23,7 @@ export function JudgeTools() {
   const clockDays = useAppStore((s) => s.clockOffsetDays);
   const setClockOffset = useAppStore((s) => s.setClockOffset);
   const updateBilling = useAppStore((s) => s.updateBilling);
+  const updateUsage = useAppStore((s) => s.updateUsage);
   const billingOf = () => {
     const st = useAppStore.getState();
     return st.session ? st.accounts[st.session]?.billing : null;
@@ -39,6 +39,16 @@ export function JudgeTools() {
     setClockOffset(clockDays + days);
     router.push("/billing");
     notify.info("It's day 14 of the trial", { description: `The demo clock moved ${days} days ahead.` });
+  };
+
+  /** LIM-01: raise this week's count by 250 words (from 1,200: 1,450, 1,700, 1,950, 2,200). */
+  const add250 = () => {
+    updateUsage((u) => addWords(u, 250, now()));
+    const st = useAppStore.getState();
+    const a = st.session ? st.accounts[st.session] : null;
+    if (!a) return;
+    const w = weeklyWords(a.history, a.usage, now());
+    notify.success("Added 250 words", { description: `${w.toLocaleString("en-US")} of 2,000 words this week.` });
   };
 
   /** BIL-05: the next renewal fails and the grace period starts. */
@@ -113,6 +123,15 @@ export function JudgeTools() {
                 </button>
               </li>
             ))}
+            <li>
+              <button
+                type="button"
+                onClick={() => closeThen(add250)}
+                className="flex min-h-12 w-full items-center rounded-xl border border-[var(--line-strong)] px-4 text-left text-sm font-medium text-ink"
+              >
+                Add 250 words
+              </button>
+            </li>
             <li>
               <button
                 type="button"

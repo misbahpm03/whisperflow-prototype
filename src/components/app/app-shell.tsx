@@ -12,6 +12,9 @@ import { Logo } from "@/components/logo";
 import { Toaster } from "@/components/ui/sonner";
 import { useOnline } from "@/lib/online";
 import { notify } from "@/lib/notify";
+import { hasPro } from "@/lib/billing";
+import { useNow } from "@/lib/clock";
+import { UsageMeter, UsageWatch } from "@/components/usage/usage";
 import { useAccount, useAppStore } from "@/lib/store";
 import { useHydrated } from "@/lib/store/hydration";
 import { cn } from "@/lib/utils";
@@ -23,7 +26,7 @@ const NAV = [
   { href: "/history", label: "History" },
   { href: "/settings", label: "Settings" },
   { href: "/billing", label: "Plan and billing" },
-  { href: "/team", label: "Team", ownerOnly: true },
+  { href: "/team", label: "Team", teamOnly: true },
   { href: "/help", label: "Help" },
 ];
 
@@ -34,6 +37,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const firstPath = useRef(true);
   const online = useOnline();
+  const clock = useNow();
 
   // signed out: back to sign in
   useEffect(() => {
@@ -68,7 +72,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const items = NAV.filter((n) => !n.ownerOnly || account.role === "owner");
+  // Team shows for Pro and trial users, and for anyone already on a team
+  const teamOn = !!account.team || hasPro(account.billing, clock);
+  const items = NAV.filter((n) => !n.teamOnly || teamOn);
   const current = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
   return (
@@ -84,8 +90,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="flex h-full items-center justify-between gap-4 px-4 sm:px-6">
           <Logo href="/dictate" />
           <div className="flex items-center gap-3">
-            {/* the weekly word meter (LIM-02) arrives in step 8 */}
-            <div id="meter-slot" />
+            {/* LIM-02 the weekly word meter */}
+            <UsageMeter />
             <PlanBadge />
             <AccountMenu />
           </div>
@@ -126,6 +132,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </main>
       <RetryQueue />
       <BillingWatch />
+      <UsageWatch />
       <CheckoutDialog />
 
       <JudgeTools />

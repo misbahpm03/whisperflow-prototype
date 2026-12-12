@@ -9,6 +9,9 @@ import { seedHistory } from "@/lib/mock/history";
 import type { PlanId } from "@/lib/mock/plans";
 import { SEED_NEVER_LISTEN, SEED_TERMS, type Term } from "@/lib/mock/settings";
 import type { Replacement } from "@/lib/dictionary";
+import { seedUsage, type Usage } from "@/lib/usage";
+import type { Team } from "@/lib/team";
+import { seedTeam } from "@/lib/mock/team";
 import { emptyFields, type AppId } from "@/lib/mock/targets";
 
 // One store, saved per account under "wf:v1:<email>" plus "wf:v1:session". Later steps add fields to AccountState.
@@ -80,6 +83,10 @@ export type AccountState = {
   billing: BillingState;
   /** step 7: false until onboarding is finished or skipped; Settings, Health check, reopens it */
   onboardingDone: boolean;
+  /** step 8: the weekly word counter's adjustment and warnings (LIM-01, LIM-03) */
+  usage: Usage;
+  /** step 8: the team this account belongs to (pro@ owns "Tinroof"), null for none */
+  team: Team | null;
   seededAt: string;
 };
 
@@ -116,6 +123,8 @@ type Store = Persisted & {
   updateSettings: (fn: (s: Settings) => Partial<Settings>) => void;
   setDictionary: (fn: (terms: Term[]) => Term[]) => void;
   setOnboardingDone: (done: boolean) => void;
+  updateUsage: (fn: (u: Usage) => Usage) => void;
+  updateTeam: (fn: (t: Team | null) => Team | null) => void;
   setOverlay: (pos: { x: number; y: number } | null) => void;
   addHistory: (e: Omit<HistoryEntry, "id" | "at">) => string;
   updateHistory: (id: string, patch: Partial<HistoryEntry>) => void;
@@ -129,6 +138,8 @@ const CLOCK_KEY = `${PREFIX}clock`;
 export function seedAccount(email: string): AccountState {
   const a = findAccount(email);
   if (!a) throw new Error(`not a demo account: ${email}`);
+  const seededNow = new Date();
+  const history = seedHistory(seededNow);
   return {
     email: a.email,
     plan: a.plan,
@@ -148,11 +159,14 @@ export function seedAccount(email: string): AccountState {
     },
     dictionary: SEED_TERMS.map((t, i) => ({ ...t, id: `term-${i + 1}` })),
     overlay: null,
-    history: seedHistory(),
+    history,
     dictate: { fields: emptyFields(), cursor: { chat: true, email: false, code: false, ai: false, page: false }, lastCursor: "chat" },
     // demo@ is Free with the trial unused; pro@ is on Pro, billed annually, first paid 20 days ago
     billing: a.plan === "pro" ? seedPro(new Date()) : { ...FREE },
     onboardingDone: false,
+    // demo@ starts at exactly 1,200 of 2,000 words this week
+    usage: seedUsage(history, seededNow, a.plan === "free" ? 1200 : 0),
+    team: a.role === "owner" ? seedTeam(seededNow) : null,
     seededAt: new Date().toISOString(),
   };
 }
@@ -249,6 +263,8 @@ export const useAppStore = create<Store>()(
       updateSettings: (fn) => patchMe(set, get, (a) => ({ settings: { ...a.settings, ...fn(a.settings) } })),
       setDictionary: (fn) => patchMe(set, get, (a) => ({ dictionary: fn(a.dictionary) })),
       setOnboardingDone: (done) => patchMe(set, get, () => ({ onboardingDone: done })),
+      updateUsage: (fn) => patchMe(set, get, (a) => ({ usage: fn(a.usage) })),
+      updateTeam: (fn) => patchMe(set, get, (a) => ({ team: fn(a.team) })),
       addHistory: (e) => {
         const id = crypto.randomUUID();
         // stamped with the demo clock, so an entry made after a clock jump is still "Today"

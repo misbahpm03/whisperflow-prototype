@@ -18,6 +18,7 @@ import { buildPrompt } from "@/lib/prompt";
 import { isSilent } from "@/lib/silence";
 import { LISTEN_APPS, MICS } from "@/lib/mock/settings";
 import { playTone } from "@/lib/sound";
+import { SoftLanding, useWeekly } from "@/components/usage/usage";
 import { useAccount, useAppStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
@@ -88,8 +89,11 @@ export function DictateScreen() {
   // refs so the key handlers and timers always see the current values
   // PRV-04: in an app on the never-listen list nothing is recorded, read or inserted
   const blocked = settings.neverListen.includes(app);
-  const live = useRef({ phase, clipId, promptClipId, app, fields, cursor, level, latest, lastInsert, consent, dictionary, settings, blocked });
-  live.current = { phase, clipId, promptClipId, app, fields, cursor, level, latest, lastInsert, consent, dictionary, settings, blocked };
+  // LIM-04: at the Free limit the next dictation doesn't record; the one that crossed it already finished
+  const { atLimit } = useWeekly();
+  const [landing, setLanding] = useState(false);
+  const live = useRef({ phase, clipId, promptClipId, app, fields, cursor, level, latest, lastInsert, consent, dictionary, settings, blocked, atLimit });
+  live.current = { phase, clipId, promptClipId, app, fields, cursor, level, latest, lastInsert, consent, dictionary, settings, blocked, atLimit };
   const timers = useRef<{ tick?: ReturnType<typeof setInterval>; process?: ReturnType<typeof setTimeout>; rest?: ReturnType<typeof setTimeout> }>({});
   const pressedAt = useRef(0);
   const holding = useRef(false);
@@ -225,6 +229,10 @@ export function DictateScreen() {
       setAnnounce(`WhisperFlow doesn't listen in ${targetLabel(live.current.app)}.`);
       return;
     }
+    if (live.current.atLimit) {
+      setLanding(true);
+      return;
+    }
     if (m === "prompt") {
       if (!PROMPT_TARGETS.includes(live.current.app)) {
         setPromptHint(true);
@@ -349,6 +357,7 @@ export function DictateScreen() {
     if (!FILE_TYPES.includes(ext)) {
       return notify.error("This file type isn't supported", "audio-files", { description: `${file.name} is not an MP3, M4A or WAV file.` });
     }
+    if (live.current.atLimit) return setLanding(true);
     setBusyFile(true);
     const seconds = await new Promise<number>((resolve) => {
       const url = URL.createObjectURL(file);
@@ -509,6 +518,7 @@ export function DictateScreen() {
             </p>
           </fieldset>
 
+          {landing && atLimit && <SoftLanding />}
           {blocked && (
             <p role="status" className="rounded-xl bg-[#f6e3c6] px-4 py-3 text-sm font-medium text-ink ring-1 ring-amber/40">
               WhisperFlow doesn&apos;t listen in {blockedLabel}. Nothing is recorded, read or inserted here. Change it in Settings, Privacy.

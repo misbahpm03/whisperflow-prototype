@@ -17,6 +17,9 @@ import * as bill from "../src/lib/billing.ts";
 import { luhn, validateCard, outcomeFor, TEST_CARDS } from "../src/lib/card.ts";
 import { applyDictionary } from "../src/lib/dictionary.ts";
 import { SEED_TERMS } from "../src/lib/mock/settings.ts";
+import { FREE_LIMIT, addWords, dueWarnings, historyWords, nextReset, resetIn, seedUsage, thisWeek, weekStart, weeklyWords } from "../src/lib/usage.ts";
+import { accept, invite, ownerCount, parseInvites, roleChangeProblem, setRole } from "../src/lib/team.ts";
+import { seedTeam } from "../src/lib/mock/team.ts";
 import { comboFromEvent, hotkeyProblem, matchesHotkey } from "../src/lib/hotkeys.ts";
 
 const clip = (id) => CLIPS.find((c) => c.id === id);
@@ -172,5 +175,63 @@ assert.match(hotkeyProblem("Alt+P", others), /already your Prompt Mode hotkey/);
 assert.match(hotkeyProblem("D", others), /Add Alt, Ctrl or Cmd/);
 assert.equal(hotkeyProblem("Ctrl+Shift+D", others), null);
 assert.equal(matchesHotkey({ code: "KeyD", altKey: false, shiftKey: true, ctrlKey: true, metaKey: false }, "Ctrl+Shift+D"), true);
+
+// weekly words (LIM-01 to LIM-04)
+{
+  const wed = new Date(2026, 11, 9, 15, 0); // a Wednesday
+  assert.equal(weekStart(wed).getDay(), 1, "the week starts on Monday");
+  assert.equal(weekStart(wed).getHours(), 0);
+  assert.equal(weekStart(new Date(2026, 11, 13, 23, 0)).getDate(), 7, "Sunday belongs to the week that began Monday");
+  assert.equal(nextReset(wed).getDate(), 14);
+  assert.equal(resetIn(wed), "in 5 days");
+  const at = (d) => d.toISOString();
+  const hist = [
+    { at: at(new Date(2026, 11, 9, 10)), words: 100, status: "inserted" },
+    { at: at(new Date(2026, 11, 8, 10)), words: 50, status: "not inserted" },
+    { at: at(new Date(2026, 11, 9, 11)), words: 70, status: "needs retry" },
+    { at: at(new Date(2026, 11, 9, 12)), words: 30, status: "offline" },
+    { at: at(new Date(2026, 11, 6, 10)), words: 999, status: "inserted" }, // last week
+  ];
+  assert.equal(historyWords(hist, wed), 150, "only delivered text this week counts");
+  let u = seedUsage(hist, wed, 1200);
+  assert.equal(weeklyWords(hist, u, wed), 1200, "the seed starts at exactly 1,200");
+  const counts = [];
+  for (let i = 0; i < 4; i++) { u = addWords(u, 250, wed); counts.push(weeklyWords(hist, u, wed)); }
+  assert.deepEqual(counts, [1450, 1700, 1950, 2200]);
+  assert.deepEqual(dueWarnings(1700, { ...u, warned: [] }, wed), [0.8]);
+  assert.deepEqual(dueWarnings(1950, { ...u, warned: [0.8] }, wed), [0.95]);
+  assert.deepEqual(dueWarnings(2200, { ...u, warned: [0.8, 0.95] }, wed), []);
+  const nextWeek = new Date(2026, 11, 15, 9);
+  assert.equal(weeklyWords(hist, u, nextWeek), 0, "a new week starts at 0");
+  assert.deepEqual(dueWarnings(1700, u, nextWeek), [0.8], "a new week clears the warnings");
+  assert.equal(thisWeek(u, nextWeek).adjust, 0);
+  assert.ok(weeklyWords(hist, u, wed) >= FREE_LIMIT);
+}
+
+// team roles and invites (TEM-01 to TEM-03)
+{
+  const t0 = new Date(2026, 11, 9);
+  let t = seedTeam(t0);
+  assert.equal(t.members.length, 6);
+  assert.deepEqual(t.members.map((m) => m.role).sort(), ["admin", "member", "member", "member", "member", "owner"]);
+  assert.equal(t.totals.topApps.reduce((n, a) => n + a.words, 0), t.totals.words, "top apps add up to the total");
+  const p = parseInvites("new@x.io, priya@tinroof.example; nope, NEW@x.io", t);
+  assert.deepEqual(p, { fresh: ["new@x.io"], already: ["priya@tinroof.example"], invalid: ["nope"] });
+  t = invite(t, p.fresh, t0);
+  const inv = t.members.at(-1);
+  assert.equal(inv.seat, "invited");
+  assert.equal(new Date(inv.expiresAt).getDate(), 23, "invites expire 14 days out");
+  t = accept(t, inv.id, t0);
+  assert.equal(t.members.at(-1).seat, "active");
+  const priya = t.members.find((m) => m.name === "Priya Nair");
+  assert.match(roleChangeProblem("member", priya, "admin"), /Only the owner and admins/);
+  assert.match(roleChangeProblem("admin", priya, "owner"), /Only the owner/);
+  assert.match(roleChangeProblem("admin", t.members[0], "member"), /owner stays owner/);
+  assert.equal(roleChangeProblem("admin", priya, "admin"), null);
+  t = setRole(t, priya.id, "owner");
+  assert.equal(ownerCount(t), 1, "always exactly one owner");
+  assert.equal(t.members[0].role, "admin", "the old owner becomes admin");
+  assert.equal(t.members.find((m) => m.id === priya.id).role, "owner");
+}
 
 console.log("check-logic: all passed");

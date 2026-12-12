@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { TeamGate } from "@/components/app/team-gate";
+import { TeamScreen } from "@/components/team/team-screen";
 
 export const metadata: Metadata = { title: "Team · WhisperFlow" };
 
 export default function Page() {
-  return <TeamGate />;
+  return <TeamScreen />;
 }

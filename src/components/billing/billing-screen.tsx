@@ -1,5 +1,6 @@
 "use client";
 
+import { UsageMeter } from "@/components/usage/usage";
 import { useId, useState } from "react";
 import {
   AlertDialog,
@@ -125,6 +126,12 @@ export function BillingScreen() {
   return (
     <div className="max-w-4xl">
       <h1 className="font-serif text-4xl text-ink">Plan and billing</h1>
+      {/* LIM-02: the Free plan's weekly meter */}
+      {!pro && (
+        <div className="mt-6">
+          <UsageMeter size="card" />
+        </div>
+      )}
 
       {expired && (
         <Card className="mt-8 gap-3 border-0 bg-[#f6e3c6] px-6 py-6 ring-1 ring-amber/40 sm:px-8">
