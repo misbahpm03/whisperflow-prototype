@@ -58,6 +58,18 @@ export const HELP_GUIDES: HelpGuide[] = [
     ],
     refs: ["SET-01", "ONB-03", "PRV-04"],
   },
+  {
+    // added in step 2 for the "Transcribe a file" errors (CAP-14)
+    slug: "audio-files",
+    title: "Transcribing a file",
+    summary: "The file was refused, or it is too long to transcribe.",
+    steps: [
+      "Use an MP3, M4A or WAV file. Other formats, like video or text files, are refused.",
+      "Keep a file under 30 minutes. Split a longer recording into parts.",
+      "A file with no speech in it gives no text. Check that it plays and that you can hear a voice.",
+    ],
+    refs: ["CAP-14", "CAP-09"],
+  },
 ];
 
 export type HelpSlug = (typeof HELP_GUIDES)[number]["slug"];

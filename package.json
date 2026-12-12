@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "check:logic": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-logic.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

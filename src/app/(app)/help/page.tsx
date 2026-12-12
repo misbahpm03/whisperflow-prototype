@@ -11,7 +11,7 @@ export default function HelpPage() {
     <div className="max-w-5xl">
       <h1 className="font-serif text-4xl text-ink">Help</h1>
       <p className="mt-3 max-w-xl leading-relaxed text-muted-foreground">
-        Short guides for the four problems people hit most. Every error message links to the right one.
+        Short guides for the problems people hit most. Every error message links to the right one.
       </p>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-2">

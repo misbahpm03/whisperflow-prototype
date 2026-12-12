@@ -9,7 +9,7 @@ The scope numbers the stretch batches 9 to 19. This list numbers them 11 to 21, 
 | Step | Flow | Feature IDs | Status |
 |---|---|---|---|
 | 1 | Login and app shell | PLT-01, ONB-01, NOT-01, SUP-01, ACC-01 | Done |
-| 2 | Dictation, Faithful diff and edit | CAP-01, CAP-02†, CAP-03, CAP-04, CAP-09, CAP-12, CAP-14, INS-01, INS-03, INS-04, OUT-01, OUT-02, OUT-03, OUT-04, SUP-03† | Not started |
+| 2 | Dictation, Faithful diff and edit | CAP-01, CAP-02†, CAP-03, CAP-04, CAP-09, CAP-12, CAP-14, INS-01, INS-03, INS-04, OUT-01, OUT-02, OUT-03, OUT-04, SUP-03† | Done (13 of 15; CAP-02 and SUP-03 come in step 9) |
 | 3 | History and recovery | HIS-01, HIS-02, HIS-03, HIS-04†, HIS-06, CAP-07, PLT-04 | Not started |
 | 4 | Prompt Mode | CMD-01, CMD-02, CMD-03, OUT-07, PRV-06 | Not started |
 | 5 | Billing with mock transactions | BIL-01, BIL-02, BIL-03, BIL-04†, BIL-05, BIL-06, BIL-08, BIL-10† | Not started |
@@ -41,3 +41,19 @@ The scope numbers the stretch batches 9 to 19. This list numbers them 11 to 21, 
 - `/help`: four guides as static pages (`/help/pasting-fails`, `/help/mic-is-silent`, `/help/permissions`, `/help/hotkey-blocked`) and a contact form that saves to localStorage.
 - Judge tools drawer: "Reset demo data" and "Show a sample error" work. The other four buttons say which step brings them.
 - State: one zustand store, saved under `wf:v1:<email>` and `wf:v1:session`, with a seed per account.
+
+### Step 2: Dictation, Faithful diff and edit (done)
+
+Done: CAP-01, CAP-03, CAP-04, CAP-09, CAP-12, CAP-14, INS-01, INS-03, INS-04, OUT-01, OUT-02, OUT-03, OUT-04. Left for step 9: CAP-02 (hands-free) and SUP-03 (meaning-changed report).
+
+- `/dictate`: seven canned clips (`src/lib/mock/clips.ts`), four mock target apps plus "In this page" with Copy, a simulated cursor per app and a visible "No text field in focus" state.
+- Hold to record: the button (mouse, touch, Space or Enter) or Alt+Space anywhere on the page. Taps under 0.3 s show "Hold a little longer". Processing takes 800 ms. Esc cancels during recording or processing.
+- Overlay pill: Recording (timer, level bars), Processing, Done, Cancelled, "Didn't hear anything". Drag it, or focus it and use the arrow keys. Its spot is saved per account.
+- Clean-up levels Off, Light, Standard (default Standard), saved per account.
+- Meaning guard (`src/lib/guard.ts`): negations, numbers, dates, money and names. The guard clip's Standard output drops the "not" and the guard restores the sentence.
+- Silence filter (`src/lib/silence.ts`): empty audio or a known invented line inserts and saves nothing.
+- Insert once at the cursor, or save as "not inserted" with a Copy action. Alt+Shift+V pastes the last dictation. Every finished dictation writes a history entry.
+- What AI changed: raw and cleaned side by side with a live word diff (`src/lib/diff.ts`), a Raw / Cleaned toggle, edit and Re-insert.
+- Transcribe a file: MP3, M4A, WAV map to one canned transcript; other types and files over 30 minutes show an error with a help link.
+- Store: clean-up level, hotkeys (Alt+Space, Alt+Shift+V), pill position and history per account.
+- `npm run check:logic` runs the guard, silence and diff checks against every clip.

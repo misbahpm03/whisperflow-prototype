@@ -2,19 +2,44 @@
 
 import { create } from "zustand";
 import { persist, type PersistStorage, type StorageValue } from "zustand/middleware";
+import type { Level } from "@/lib/dictation";
 import { ACCOUNTS, findAccount, type Plan, type Role } from "@/lib/mock/accounts";
 
 // One store, saved per account under "wf:v1:<email>" plus "wf:v1:session". Later steps add fields to AccountState.
 
 export type ContactMessage = { id: string; at: string; message: string; plan: Plan; browser: string; appVersion: string };
 
+export type Hotkeys = { record: string; pasteLast: string };
+
+export type HistoryEntry = {
+  id: string;
+  at: string;
+  app: string;
+  mode: "dictation" | "file";
+  level: Level;
+  clipId: string;
+  raw: string;
+  cleaned: string;
+  final: string;
+  words: number;
+  status: "inserted" | "not inserted";
+  guardKept: boolean;
+};
+
 export type AccountState = {
   email: string;
   plan: Plan;
   role: Role;
   contactMessages: ContactMessage[];
+  /** step 2: the clean-up level (onboarding sets it in step 7) and the hotkeys (Settings rebinds them in step 6) */
+  settings: { cleanupLevel: Level; hotkeys: Hotkeys };
+  /** CAP-03: where the overlay pill was dragged, in px from the top left; null is the default spot */
+  overlay: { x: number; y: number } | null;
+  history: HistoryEntry[];
   seededAt: string;
 };
+
+export const DEFAULT_HOTKEYS: Hotkeys = { record: "Alt+Space", pasteLast: "Alt+Shift+V" };
 
 type Persisted = { session: string | null; accounts: Record<string, AccountState> };
 
@@ -23,6 +48,10 @@ type Store = Persisted & {
   signOut: () => void;
   resetDemoData: () => void;
   addContactMessage: (m: Omit<ContactMessage, "id" | "at">) => void;
+  setCleanupLevel: (level: Level) => void;
+  setOverlay: (pos: { x: number; y: number } | null) => void;
+  addHistory: (e: Omit<HistoryEntry, "id" | "at">) => string;
+  updateHistory: (id: string, patch: Partial<HistoryEntry>) => void;
 };
 
 const PREFIX = "wf:v1:";
@@ -32,7 +61,16 @@ const SESSION_KEY = `${PREFIX}session`;
 export function seedAccount(email: string): AccountState {
   const a = findAccount(email);
   if (!a) throw new Error(`not a demo account: ${email}`);
-  return { email: a.email, plan: a.plan, role: a.role, contactMessages: [], seededAt: new Date().toISOString() };
+  return {
+    email: a.email,
+    plan: a.plan,
+    role: a.role,
+    contactMessages: [],
+    settings: { cleanupLevel: "standard", hotkeys: { ...DEFAULT_HOTKEYS } },
+    overlay: null,
+    history: [],
+    seededAt: new Date().toISOString(),
+  };
 }
 
 const seedAll = () => Object.fromEntries(ACCOUNTS.map((a) => [a.email, seedAccount(a.email)]));
@@ -91,6 +129,15 @@ export const useAppStore = create<Store>()(
       },
       signOut: () => set({ session: null }),
       resetDemoData: () => set({ accounts: seedAll() }),
+      setCleanupLevel: (level) => patchMe(set, get, (a) => ({ settings: { ...a.settings, cleanupLevel: level } })),
+      setOverlay: (pos) => patchMe(set, get, () => ({ overlay: pos })),
+      addHistory: (e) => {
+        const id = crypto.randomUUID();
+        patchMe(set, get, (a) => ({ history: [{ ...e, id, at: new Date().toISOString() }, ...a.history] }));
+        return id;
+      },
+      updateHistory: (id, patch) =>
+        patchMe(set, get, (a) => ({ history: a.history.map((h) => (h.id === id ? { ...h, ...patch } : h)) })),
       addContactMessage: (m) => {
         const email = get().session;
         if (!email) return;
@@ -108,11 +155,27 @@ export const useAppStore = create<Store>()(
       partialize: (s) => ({ session: s.session, accounts: s.accounts }),
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<Persisted>;
-        return { ...current, session: p.session ?? null, accounts: { ...current.accounts, ...(p.accounts ?? {}) } };
+        // older saves lack later fields: lay each saved account over a fresh seed
+        const accounts = { ...current.accounts };
+        for (const [email, saved] of Object.entries(p.accounts ?? {})) {
+          const seed = current.accounts[email];
+          accounts[email] = seed ? { ...seed, ...saved, settings: { ...seed.settings, ...saved.settings } } : saved;
+        }
+        return { ...current, session: p.session ?? null, accounts };
       },
     }
   )
 );
+
+type Set = (partial: Partial<Store>) => void;
+type Get = () => Store;
+/** Apply a change to the signed-in account. */
+function patchMe(set: Set, get: Get, fn: (a: AccountState) => Partial<AccountState>) {
+  const email = get().session;
+  if (!email) return;
+  const acc = get().accounts[email] ?? seedAccount(email);
+  set({ accounts: { ...get().accounts, [email]: { ...acc, ...fn(acc) } } });
+}
 
 /** The signed-in account, or null. */
 export function useAccount() {
