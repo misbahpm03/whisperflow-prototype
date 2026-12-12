@@ -65,3 +65,22 @@ export function Panel({ title, intro, children }: { title: string; intro?: React
     </div>
   );
 }
+
+/** ADM-03: a setting the team controls. The reason is in text, not only the icon. */
+export function Locked({ label, value, team }: { label: string; value: string; team: string | null }) {
+  return (
+    <div className="flex items-start justify-between gap-6 py-4">
+      <div>
+        <p className="font-medium text-ink">{label}</p>
+        <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+          <svg aria-hidden viewBox="0 0 16 16" className="size-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <rect x="3" y="7" width="10" height="7" rx="1.5" />
+            <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
+          </svg>
+          Set by your team admin{team ? ` (${team})` : ""}.
+        </p>
+      </div>
+      <span className="shrink-0 rounded-full bg-sky px-3 py-1 text-sm font-medium text-ink ring-1 ring-line">{value}</span>
+    </div>
+  );
+}

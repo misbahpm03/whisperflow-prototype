@@ -35,6 +35,7 @@ import { pairKey, parseTermList, replacedPhrase } from "../src/lib/learn.ts";
 import { shortDate, toUK } from "../src/lib/spelling.ts";
 import { crossGuard, detectLanguage } from "../src/lib/language.ts";
 import { priceFor } from "../src/lib/mock/regional.ts";
+import { effectiveSettings, withinRetention } from "../src/lib/policy.ts";
 import { comboFromEvent, hotkeyProblem, matchesHotkey } from "../src/lib/hotkeys.ts";
 
 const clip = (id) => CLIPS.find((c) => c.id === id);
@@ -520,6 +521,42 @@ assert.equal(matchesHotkey({ code: "KeyD", altKey: false, shiftKey: true, ctrlKe
   const withTax = bill.checkout(bill.FREE, "pro_monthly", 1500, "Pro, monthly", 1, t0, { cents: 225, note: "VAT 15%" });
   assert.equal(withTax.payments[0].cents, 1725);
   assert.equal(withTax.priceCents, 1500);
+}
+
+// support refunds and trial extension (ADM-05)
+{
+  const t = new Date(2026, 11, 12, 12);
+  const pro = bill.seedPro(t);
+  assert.equal(bill.refund(pro, t).payments.length, pro.payments.length, "self-serve refund is outside the window");
+  const sr = bill.refund(pro, t, { paymentId: "seed-pay-3", support: true });
+  assert.equal(sr.payments[0].description.startsWith("Support refund"), true);
+  assert.equal(sr.payments[0].cents, -14400);
+  assert.equal(sr.payments.find((p) => p.id === "seed-pay-3").status, "refunded");
+  assert.equal(bill.refund(sr, t, { paymentId: "seed-pay-3", support: true }), sr, "not twice");
+  const trial = bill.startTrial(bill.FREE, t);
+  const ext = bill.extendTrial(trial, 7);
+  assert.equal(bill.daysLeft(ext.trialEnd, t), 21);
+  assert.equal(bill.extendTrial(bill.FREE, 7), bill.FREE, "only a running trial");
+}
+
+// team policies (ADM-03)
+{
+  const settings = { training: true, neverListen: ["banking"], audioDays: 30, spelling: "us" };
+  const none = effectiveSettings({ settings, team: null });
+  assert.equal(none.settings.training, true, "no team: your own settings");
+  assert.deepEqual(none.locks.apps, []);
+  const team = { name: "Tinroof", policies: { lockTraining: true, maxRetentionDays: 7, blockedApps: ["terminal", "banking"] } };
+  const e = effectiveSettings({ settings, team });
+  assert.equal(e.settings.training, false, "policy wins");
+  assert.deepEqual(e.settings.neverListen, ["banking", "terminal"]);
+  assert.equal(e.settings.audioDays, 7, "audio can't outlive the 7-day history cap");
+  assert.equal(e.settings.spelling, "us", "other settings pass through");
+  assert.ok(e.locks.training && e.locks.apps.includes("terminal"));
+  assert.equal(settings.training, true, "the personal setting isn't changed, so leaving the team restores it");
+  const t = new Date(2026, 11, 12);
+  assert.equal(withinRetention(new Date(2026, 11, 4).toISOString(), t, 7), false);
+  assert.equal(withinRetention(new Date(2026, 11, 6).toISOString(), t, 7), true);
+  assert.equal(withinRetention(new Date(2025, 0, 1).toISOString(), t, 0), true, "no cap");
 }
 
 console.log("check-logic: all passed");

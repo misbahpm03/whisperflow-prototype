@@ -24,7 +24,7 @@ The scope numbers the stretch batches 9 to 19. This list numbers them 11 to 21, 
 | 14 | Stretch H: Integrations | INT-02, INT-03 | Done (built before step 13; see the note) |
 | 15 | Stretch C: Personalization and language | DIC-02, SET-05, HIS-05, CAP-10, CAP-11, ONB-07 | Done |
 | 16 | Stretch F: Plan changes | BIL-07, BIL-11, BIL-12, LIM-06 | Done |
-| 17 | Stretch J: Admin extras | ADM-03, ADM-05 | Not started |
+| 17 | Stretch J: Admin extras | ADM-03, ADM-05 | Done |
 | 18 | Stretch I: Accessibility extras | ACC-02, ACC-03 | Not started |
 | 19 | Stretch E: Support and status | SUP-02, SUP-04 | Not started |
 | 20 | Stretch G: Notifications | NOT-02, NOT-03, NOT-04 | Not started |
@@ -231,3 +231,11 @@ Done: BIL-07, BIL-11, BIL-12, LIM-06. Every date uses the demo clock.
 - Regional pricing (BIL-12): Bangladesh, India, Pakistan and Indonesia get Pro at $6 a month ($5 a month billed annually), in `src/lib/mock/regional.ts`. The plans section has a billing country picker that defaults to the saved country; Pro shows "Regional price for <country>. A price hypothesis we are testing." and checkout charges it. The picker, checkout and the portal share one saved billing country.
 - Fair use (LIM-06): the plans section, and /billing on Pro and Team, say "Pro has no weekly word limit. If use is extreme (for example 200,000 words a week) we may reach out to check it is you. We never block you." Judge tools "Simulate extreme use" shows a calm notice on a paid account and dictation keeps working; on Free it explains that Free has its 2,000-word limit.
 - `npm run check:logic` covers the proration example, scheduling, undo and the period-end change, tax per country, reverse charge, regional prices and checkout with tax.
+
+### Step 17: Stretch J, admin extras (done)
+
+Done: ADM-03, ADM-05.
+
+- Team policies (ADM-03), `src/lib/policy.ts`: a Policies tab on /team, editable by the owner and admins, read-only for members (View as member shows it that way): lock training off for everyone, maximum history retention (None, 30 days, 7 days) and blocked apps for everyone (the mock target apps, Terminal included). One function, `effectiveSettings(account)`, merges personal settings with the team's policies and the policy wins; Dictate, History, Settings, the Privacy center and data receipts read from it. Locked settings show a lock and "Set by your team admin (Tinroof)" in text instead of the control; team-blocked apps can't be removed from the never-listen list; History hides entries older than the cap with a note, and audio retention is capped to it. Personal settings aren't changed, so leaving the team (or being removed) brings them back, which the leave and remove dialogs now say.
+- Support console (ADM-05) at /console, reached only from "Support console (internal)" in Judge tools, with the banner "Internal tool for the WhisperFlow support team. No access to anyone's dictated text." Five seeded users (`src/lib/mock/console.ts`) plus the two demo accounts read live from the store: plan, trial, weekly words, history count, last active, error codes and times, payments. Search by email or name; a detail view that says "content is never visible here" where text would be. Actions need a confirm and a reason: "Extend trial by 7 days" (only while trialing; for demo@ it changes the real trial end) and "Issue refund" on a payment (for the demo accounts the same refund function as BIL-08, with a support option that works outside the 14-day window and is labelled "Support refund"). Every action goes into an audit log on the page (who, what, which user, when, why), saved and cleared by Reset demo data.
+- `npm run check:logic` covers the policy merge and retention, support refunds and trial extension.

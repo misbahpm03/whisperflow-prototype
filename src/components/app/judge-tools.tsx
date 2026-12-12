@@ -249,6 +249,13 @@ export function JudgeTools() {
             </button>
           </div>
 
+          {/* ADM-05: the internal console is reached only from here */}
+          <div className="border-t border-line pt-5">
+            <button type="button" onClick={() => closeThen(() => router.push("/console"))} className="m-link min-h-11 text-sm font-medium text-ink">
+              Support console (internal)
+            </button>
+          </div>
+
           <div className="border-t border-line pt-5">
             <p className="text-sm text-muted-foreground">See how an error toast links to its help guide.</p>
             <button

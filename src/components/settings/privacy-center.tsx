@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { SignOutDialog } from "@/components/app/sign-out-dialog";
 import { field, Panel } from "@/components/settings/parts";
 import { PrivacyPanel } from "@/components/settings/privacy-panel";
+import { Locked } from "@/components/settings/parts";
+import { effectiveSettings } from "@/lib/policy";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -61,7 +63,9 @@ export function PrivacyCenter() {
   const id = useId();
   if (!account) return null;
 
-  const days = account.settings.audioDays;
+  // ADM-03: a team history cap also caps how long audio is kept
+  const { settings: eff, locks } = effectiveSettings(account);
+  const days = eff.audioDays;
   const withAudio = account.history.filter((h) => audioKept(h.at, clock, days, account.audioClearedAt)).length;
   const rows = account.history.map((h) => ({ at: h.at, app: h.app, mode: h.mode, words: h.words, final: h.final }));
   const others = account.devices.filter((d) => !d.current);
@@ -143,6 +147,9 @@ export function PrivacyCenter() {
 
       {/* CAP-06 */}
       <Panel title="Audio safety buffer" intro="Audio is kept on this device for 7 days by default, so nothing is lost if something fails.">
+        {locks.retentionDays > 0 && (
+          <Locked label="History and audio retention" value={`At most ${locks.retentionDays} days`} team={locks.teamName} />
+        )}
         <div className="flex flex-wrap items-end gap-4">
           <div>
             <label htmlFor={`${id}-days`} className="block text-sm font-medium text-ink">
@@ -150,7 +157,7 @@ export function PrivacyCenter() {
             </label>
             <select
               id={`${id}-days`}
-              value={days}
+              value={account.settings.audioDays}
               onChange={(e) => {
                 const v = Number(e.target.value) as 1 | 7 | 30;
                 updateSettings(() => ({ audioDays: v }));
@@ -159,8 +166,12 @@ export function PrivacyCenter() {
               className={cn(field, "mt-1.5 w-44")}
             >
               <option value={1}>1 day</option>
-              <option value={7}>7 days</option>
-              <option value={30}>30 days</option>
+              <option value={7} disabled={locks.retentionDays > 0 && locks.retentionDays < 7}>
+                7 days
+              </option>
+              <option value={30} disabled={locks.retentionDays > 0 && locks.retentionDays < 30}>
+                30 days{locks.retentionDays > 0 && locks.retentionDays < 30 ? " (above your team's limit)" : ""}
+              </option>
             </select>
           </div>
           <Button

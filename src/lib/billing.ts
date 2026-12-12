@@ -143,12 +143,32 @@ export function refundCheck(b: BillingState, now: Date): { ok: true; payment: Pa
   return { ok: true, payment: first };
 }
 
-export function refund(b: BillingState, now: Date): BillingState {
-  const check = refundCheck(b, now);
-  if (!check.ok) return b;
-  const row: Payment = { id: id(now, "refund"), at: iso(now), description: `Refund: ${check.payment.description}`, cents: -check.payment.cents, kind: "refund", status: "refunded" };
-  const payments = b.payments.map((p) => (p.id === check.payment.id ? { ...p, status: "refunded" as const } : p));
+/** BIL-08, and ADM-05 support refunds: support can refund any paid payment, outside the 14-day window. */
+export function refund(b: BillingState, now: Date, opts: { paymentId?: string; support?: boolean } = {}): BillingState {
+  let payment: Payment | undefined;
+  if (opts.support) {
+    payment = b.payments.find((p) => p.id === opts.paymentId && p.kind === "payment" && p.status === "paid");
+  } else {
+    const check = refundCheck(b, now);
+    payment = check.ok ? check.payment : undefined;
+  }
+  if (!payment) return b;
+  const row: Payment = {
+    id: id(now, "refund"),
+    at: iso(now),
+    description: `${opts.support ? "Support refund" : "Refund"}: ${payment.description}`,
+    cents: -payment.cents,
+    kind: "refund",
+    status: "refunded",
+  };
+  const payments = b.payments.map((p) => (p.id === payment.id ? { ...p, status: "refunded" as const } : p));
   return dropToFree({ ...b, payments: [row, ...payments] }, "refund");
+}
+
+/** ADM-05: support extends a running trial. */
+export function extendTrial(b: BillingState, days: number): BillingState {
+  if (b.status !== "trialing" || !b.trialEnd) return b;
+  return { ...b, trialEnd: iso(addDays(new Date(b.trialEnd), days)) };
 }
 
 /** Time-based moves the clock can cause on its own: grace runs out, a cancel takes effect, or a downgrade starts. */

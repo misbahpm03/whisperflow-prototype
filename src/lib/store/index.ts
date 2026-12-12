@@ -13,6 +13,7 @@ import { seedUsage, type Usage } from "@/lib/usage";
 import type { Team } from "@/lib/team";
 import { seedTeam } from "@/lib/mock/team";
 import { seedDevices, type Device } from "@/lib/mock/devices";
+import { effectiveSettings } from "@/lib/policy";
 import { seedIntegrations, type Integrations } from "@/lib/mock/integrations";
 import { emptyFields, type AppId } from "@/lib/mock/targets";
 
@@ -146,7 +147,12 @@ export type AccountState = {
 export const DEFAULT_HOTKEYS: Hotkeys = { record: "Alt+Space", pasteLast: "Alt+Shift+V", prompt: "Alt+P", command: "Alt+K" };
 
 /** clockOffsetDays: the demo clock (Judge tools moves it); now() in src/lib/clock.ts adds it to the real time */
-type Persisted = { session: string | null; accounts: Record<string, AccountState>; clockOffsetDays: number };
+/** ADM-05: the support console's audit log and its changes to the seeded console users */
+export type AuditEntry = { id: string; at: string; who: string; action: string; target: string; reason: string };
+export type Support = { audit: AuditEntry[]; overrides: Record<string, { trialEnd?: string; refunded?: string[] }> };
+const NO_SUPPORT: Support = { audit: [], overrides: {} };
+
+type Persisted = { session: string | null; accounts: Record<string, AccountState>; clockOffsetDays: number; support: Support };
 
 type Store = Persisted & {
   /** the Judge tools "Go offline" switch (not saved: a reload is back online) */
@@ -170,6 +176,9 @@ type Store = Persisted & {
   signIn: (email: string) => boolean;
   signOut: () => void;
   resetDemoData: () => void;
+  /** ADM-05: change a named account (the console acts on accounts other than the signed-in one) */
+  patchAccountByEmail: (email: string, fn: (a: AccountState) => Partial<AccountState>) => void;
+  setSupport: (fn: (s: Support) => Support) => void;
   addContactMessage: (m: Omit<ContactMessage, "id" | "at">) => void;
   setCleanupLevel: (level: Level) => void;
   setPromptConsent: (c: PromptConsent) => void;
@@ -193,6 +202,7 @@ type Store = Persisted & {
 const PREFIX = "wf:v1:";
 const SESSION_KEY = `${PREFIX}session`;
 const CLOCK_KEY = `${PREFIX}clock`;
+const SUPPORT_KEY = `${PREFIX}support`;
 
 /** The starting state of one demo account. "Reset demo data" puts both back here. */
 export function seedAccount(email: string): AccountState {
@@ -273,11 +283,13 @@ const storage: PersistStorage<Persisted> = {
       const saved = read<AccountState>(PREFIX + a.email);
       if (saved) accounts[a.email] = saved;
     }
-    return { state: { session: session?.email ?? null, accounts, clockOffsetDays: clock?.days ?? 0 }, version: 1 };
+    const support = read<Support>(SUPPORT_KEY) ?? NO_SUPPORT;
+    return { state: { session: session?.email ?? null, accounts, clockOffsetDays: clock?.days ?? 0, support }, version: 1 };
   },
   setItem: (_name, value: StorageValue<Persisted>) => {
     write(SESSION_KEY, { email: value.state.session });
     write(CLOCK_KEY, { days: value.state.clockOffsetDays });
+    write(SUPPORT_KEY, value.state.support);
     for (const [email, state] of Object.entries(value.state.accounts)) write(PREFIX + email, state);
     // a wiped account (PRV-05, PRV-07) leaves nothing behind on this device
     for (const a of ACCOUNTS) {
@@ -293,6 +305,7 @@ const storage: PersistStorage<Persisted> = {
     try {
       localStorage.removeItem(SESSION_KEY);
       localStorage.removeItem(CLOCK_KEY);
+      localStorage.removeItem(SUPPORT_KEY);
       for (const a of ACCOUNTS) localStorage.removeItem(PREFIX + a.email);
     } catch {
       /* nothing to remove */
@@ -334,7 +347,13 @@ export const useAppStore = create<Store>()(
           const have = new Set(a.history.map((h) => h.id));
           return { history: [...a.history, ...entries.filter((e) => !have.has(e.id))].sort((x, y) => y.at.localeCompare(x.at)) };
         }),
-      resetDemoData: () => set({ accounts: seedAll(), clockOffsetDays: 0, checkoutFor: null }),
+      resetDemoData: () => set({ accounts: seedAll(), clockOffsetDays: 0, checkoutFor: null, support: NO_SUPPORT }),
+      support: NO_SUPPORT,
+      setSupport: (fn) => set({ support: fn(get().support) }),
+      patchAccountByEmail: (email, fn) => {
+        const a = get().accounts[email] ?? seedAccount(email);
+        set({ accounts: { ...get().accounts, [email]: { ...a, ...fn(a) } } });
+      },
       clockOffsetDays: 0,
       setClockOffset: (days) => set({ clockOffsetDays: days }),
       updateBilling: (fn) => patchMe(set, get, (a) => ({ billing: fn(a.billing) })),
@@ -385,7 +404,7 @@ export const useAppStore = create<Store>()(
       storage,
       // the server has no localStorage: hydrate on the client only, after the first render
       skipHydration: true,
-      partialize: (s) => ({ session: s.session, accounts: s.accounts, clockOffsetDays: s.clockOffsetDays }),
+      partialize: (s) => ({ session: s.session, accounts: s.accounts, clockOffsetDays: s.clockOffsetDays, support: s.support }),
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<Persisted>;
         // older saves lack later fields: lay each saved account over a fresh seed
@@ -417,7 +436,7 @@ export const useAppStore = create<Store>()(
               }
             : saved;
         }
-        return { ...current, session: p.session ?? null, accounts, clockOffsetDays: p.clockOffsetDays ?? 0 };
+        return { ...current, session: p.session ?? null, accounts, clockOffsetDays: p.clockOffsetDays ?? 0, support: p.support ?? NO_SUPPORT };
       },
     }
   )
@@ -436,4 +455,10 @@ function patchMe(set: Set, get: Get, fn: (a: AccountState) => Partial<AccountSta
 /** The signed-in account, or null. */
 export function useAccount() {
   return useAppStore((s) => (s.session ? (s.accounts[s.session] ?? null) : null));
+}
+
+/** ADM-03: the signed-in account's settings with team policies applied (the policy wins). */
+export function useEffective() {
+  const account = useAccount();
+  return account ? effectiveSettings(account) : null;
 }

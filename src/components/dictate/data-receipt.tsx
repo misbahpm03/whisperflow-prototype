@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { PROVIDERS } from "@/lib/mock/settings";
 import { useAccount } from "@/lib/store";
+import { effectiveSettings } from "@/lib/policy";
 import { cn } from "@/lib/utils";
 
 // PRV-03: one dictation's data receipt: where it went, what was kept, and whether it was used for training.
@@ -11,7 +12,8 @@ export function DataReceipt({ mode, className }: { mode: "dictation" | "prompt" 
   const [open, setOpen] = useState(false);
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
-  const training = account?.settings.training ?? false;
+  // ADM-03: a team can lock training off
+  const training = account ? effectiveSettings(account).settings.training : false;
 
   useEffect(() => {
     if (!open) return;

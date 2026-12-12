@@ -13,6 +13,7 @@ import {
 } from "@/components/history/edit-entry";
 import { PlayButton } from "@/components/history/play-button";
 import { audioKept, type RerunKind } from "@/lib/rerun";
+import { effectiveSettings, withinRetention } from "@/lib/policy";
 import { STATUS_LABEL, StatusBadge } from "@/components/dictate/status-badge";
 import {
   AlertDialog,
@@ -65,7 +66,16 @@ const field =
 
 export function HistoryScreen() {
   const account = useAccount();
-  const history = useMemo(() => account?.history ?? [], [account?.history]);
+  // ADM-03: entries older than the team's retention cap are hidden
+  const effective = account ? effectiveSettings(account) : null;
+  const cap = effective?.locks.retentionDays ?? 0;
+  const clockNow = useNow();
+  const history = useMemo(
+    () => (account?.history ?? []).filter((h) => withinRetention(h.at, clockNow, cap)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [account?.history, cap, clockNow.toDateString()]
+  );
+  const hiddenByPolicy = (account?.history.length ?? 0) - history.length;
   const updateHistory = useAppStore((s) => s.updateHistory);
   const deleteHistory = useAppStore((s) => s.deleteHistory);
   const restoreHistory = useAppStore((s) => s.restoreHistory);
@@ -92,7 +102,7 @@ export function HistoryScreen() {
   const ids = { q: useId(), app: useId(), range: useId() };
 
   const missed = history.filter(didNotInsert).length;
-  const audioDays = account?.settings.audioDays ?? 7;
+  const audioDays = effective?.settings.audioDays ?? 7;
   const clock = useNow();
   const filtered = useMemo(
     () => filterHistory(history, { query, app, range, notInApp }, clock),
@@ -137,7 +147,7 @@ export function HistoryScreen() {
     const target =
       d?.lastCursor && d.cursor[d.lastCursor] ? d.lastCursor : null;
     const never = session
-      ? (accounts[session]?.settings.neverListen ?? [])
+      ? (accounts[session] ? effectiveSettings(accounts[session]).settings.neverListen : [])
       : [];
     if (target && never.includes(target)) {
       return notify.info(
@@ -227,6 +237,16 @@ export function HistoryScreen() {
         Every dictation, newest first. It stays on this device. Copy or insert
         any entry again.
       </p>
+      {cap > 0 && (
+        <p role="status" className="mt-3 flex items-center gap-1.5 text-sm text-ink">
+          <svg aria-hidden viewBox="0 0 16 16" className="size-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <rect x="3" y="7" width="10" height="7" rx="1.5" />
+            <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
+          </svg>
+          Your team keeps history for {cap} days. Set by your team admin
+          {hiddenByPolicy > 0 ? `, so ${hiddenByPolicy} older ${hiddenByPolicy === 1 ? "entry is" : "entries are"} hidden.` : "."}
+        </p>
+      )}
 
       {missed > 0 && (
         <button

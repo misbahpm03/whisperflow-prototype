@@ -22,6 +22,7 @@ import { SoftLanding, useWeekly } from "@/components/usage/usage";
 import { useAccount, useAppStore } from "@/lib/store";
 import { effectiveRule, ruleLine } from "@/lib/rules";
 import { activeTeamExtras } from "@/lib/team";
+import { effectiveSettings } from "@/lib/policy";
 import { now } from "@/lib/clock";
 import { Switch } from "@/components/settings/parts";
 import Link from "next/link";
@@ -76,7 +77,8 @@ export function DictateScreen() {
   const insertText = useAppStore((s) => s.insertText);
   const setPromptConsent = useAppStore((s) => s.setPromptConsent);
   const consent = account?.settings.promptConsent ?? "unset";
-  const settings = account!.settings;
+  // ADM-03: team policies (blocked apps) apply on top of personal settings
+  const settings = effectiveSettings(account!).settings;
   const dictionary = account!.dictionary;
   const micName = MICS.find((m) => m.id === settings.mic.selected)?.name ?? "Built-in microphone";
   const defaultLevel = account?.settings.cleanupLevel ?? "standard";

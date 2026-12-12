@@ -235,7 +235,7 @@ export function LeavePanel({ team, me }: { team: Team; me: Member }) {
           <AlertDialogHeader className="text-left">
             <AlertDialogTitle className="font-serif text-2xl text-ink">Leave {team.name}?</AlertDialogTitle>
             <AlertDialogDescription className="text-muted-foreground">
-              You go back to {ownPlan}. Your history stays with you on this device. Shared terms stop applying to your dictations. Your seat is freed, and the team gets a credit at its next invoice.
+              You go back to {ownPlan}. Your history stays with you on this device. Shared terms and team policies stop applying to you. Your seat is freed, and the team gets a credit at its next invoice.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="gap-3">

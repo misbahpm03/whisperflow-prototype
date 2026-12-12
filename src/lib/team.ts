@@ -1,6 +1,7 @@
 // TEM-01 to TEM-05 and ADM-01: team roles, invites, shared terms, leaving and totals. Plain module, no app imports.
 
 import { teamStatus, type TeamSub } from "./billing.ts";
+import type { Policies } from "./policy.ts";
 
 export type TeamRole = "owner" | "admin" | "member";
 export type Member = {
@@ -32,6 +33,8 @@ export type Team = {
   totals: Totals;
   /** BIL-10 */
   sub: TeamSub;
+  /** ADM-03: set by the owner and admins, applied to everyone on the team */
+  policies?: Policies;
 };
 
 export const INVITE_DAYS = 14;
