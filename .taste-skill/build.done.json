@@ -1,0 +1,11 @@
+{
+ "page": "out/index.html",
+ "url": null,
+ "root": "out",
+ "kind": "software",
+ "category": null,
+ "primary": null,
+ "rounds": 3,
+ "start": "2026-12-12T16:37:58.295Z",
+ "by": "gate.mjs --start"
+}
