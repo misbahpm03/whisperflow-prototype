@@ -670,3 +670,20 @@ SAVE THE RESULT TO: docs/promptlog-sources/claude-code.md (create the folder if 
 - Attribution. Write "Pushback, mine" only where the correction or rejection was clearly MY message, and quote it. If you found and fixed a problem yourself, write "AI self-corrected". If I acted on something you or another tool flagged, write "I acted on the AI's flag". [...]
 Run a script to check that every entry has Goal, Prompt and Outcome, the dates are in order, and nothing secret [...] is in the file.
 Outcome: This file. It reuses the evidence from the 12 Dec 2026, 23:04 entry, re-extracted to include my newer prompts, and adds the three labels. Not committed, as asked.
+
+## 13 Dec 2026, 04:07 (Asia/Dhaka) — Claude (app) and Claude Code
+Goal: Fix the gaps found in a final review of the repo and build against the brief, then clean up before submission.
+Prompt: The fix prompts, run one at a time in Claude Code:
+- In README.md, find the "## 5 bets" section. It currently says "To be written by the author." [...]
+- In README.md, find the line "Live URL: to be added". [...]
+- In docs/promptlog.md there are unfinished placeholder notes in square brackets: [...]
+- docs/promptlog.pdf is outdated: it stops at 11 December, while docs/promptlog.md is the full, current log. [...]
+- docs/feature-list.md says 105 features work in the prototype (4 placeholders, 13 not built). [...]
+- Final step before submission. [...]
+Outcome: Claude reviewed the repo and build against the brief and found an empty "5 bets" section, a missing live URL, unfinished "fill in" notes, an outdated prompt log PDF, and a feature count of 105 against a build of 99. The review in Claude Code also flagged two dependency loops in feature-list.md; they were not changed in this round. Claude drafted the 5 bets from my docs and wrote the fix prompts. I acted on the AI's flag: I ran the prompts one at a time in Claude Code.
+- **5 bets:** added to the README exactly as drafted. Commit f479cf9 "README: add 5 product bets".
+- **Live URL:** https://whisperflow-prototype.vercel.app/ added to the README. Claude Code checked that /, /login, /dictate and /guide load. Commit 036bd5d "README: add live URL".
+- **Unfinished notes:** 9 bracketed "fill in" notes removed from this log. The "[fill in]" inside a quoted prompt was kept, as asked. Commit b458d75 "Prompt log: remove unfinished notes".
+- **Old PDF:** docs/promptlog.pdf deleted; this .md is the only prompt log. Commit 3b0d36a "Remove outdated prompt log PDF".
+- **Feature count:** Claude Code checked CMD-04 to CMD-08 and INS-07 against docs/build-progress.md first. The feature list now says 99 working, 4 placeholder, 19 not built, with those 6 marked as planned for the prototype but not built. The PDF was edited in place to keep its layout and stayed at 12 pages. Commit 6e048bf "Feature list: match prototype counts to the build".
+- **Cleanup:** docs/promptlog-sources/ and docs/promptlog-claude-code.md deleted, and this entry added. Commit "Final cleanup and prompt log update".
