@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { useRouter } from "next/navigation";
-import { failNextRenewal, teamStatus } from "@/lib/billing";
+import { failNextRenewal, hasPro, teamStatus } from "@/lib/billing";
 import { addWords, weeklyWords } from "@/lib/usage";
 import { now } from "@/lib/clock";
 import { cn } from "@/lib/utils";
@@ -55,6 +55,30 @@ export function JudgeTools() {
     if (!a) return;
     const w = weeklyWords(a.history, a.usage, now());
     notify.success("Added 250 words", { description: `${w.toLocaleString("en-US")} of 2,000 words this week.` });
+  };
+
+  /** BIL-07: move the clock to the end of the paid period, so a scheduled change (or a cancel) applies. */
+  const jumpToPeriodEnd = () => {
+    const b = billingOf();
+    if (!b?.periodEnd || (b.status !== "active" && b.status !== "canceling")) {
+      return notify.info("No paid period running", { description: "Check out a plan on Plan and billing first." });
+    }
+    const days = Math.max(0, Math.ceil((new Date(b.periodEnd).getTime() - now().getTime()) / 864e5));
+    setClockOffset(clockDays + days);
+    router.push("/billing");
+    notify.info("It's the end of the billing period", { description: `The demo clock moved ${days} days ahead.` });
+  };
+
+  /** LIM-06: extreme use on a paid plan shows a calm notice and never blocks. */
+  const extremeUse = () => {
+    const st = useAppStore.getState();
+    const a = st.session ? st.accounts[st.session] : null;
+    if (!a) return;
+    if (!hasPro(a.billing, now())) {
+      return notify.info("Fair use is for Pro and Team", { description: "Free has its 2,000-word weekly limit instead." });
+    }
+    st.patchAccount(() => ({ fairUseNotice: true }));
+    notify.info("Extreme use simulated", { description: "A calm notice shows. Dictation keeps working." });
   };
 
   /** BIL-05: the next renewal fails and the grace period starts. */
@@ -165,6 +189,24 @@ export function JudgeTools() {
               >
                 {demoOffline ? "Go back online" : "Go offline"}
                 <span className="font-mono text-[11px] font-normal">{online ? "online" : "offline"}</span>
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                onClick={() => closeThen(jumpToPeriodEnd)}
+                className="flex min-h-12 w-full items-center rounded-xl border border-[var(--line-strong)] px-4 text-left text-sm font-medium text-ink"
+              >
+                Jump to period end
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                onClick={() => closeThen(extremeUse)}
+                className="flex min-h-12 w-full items-center rounded-xl border border-[var(--line-strong)] px-4 text-left text-sm font-medium text-ink"
+              >
+                Simulate extreme use
               </button>
             </li>
             <li>

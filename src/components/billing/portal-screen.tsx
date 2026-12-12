@@ -22,9 +22,10 @@ function downloadInvoice(inv: Invoice, email: string, d: BillingDetails) {
 <body><h1>Invoice ${inv.number}</h1><p>WhisperFlow. Test mode: no money moved.</p>
 <p><strong>Date:</strong> ${esc(longDate(inv.at))}<br><strong>Status:</strong> ${inv.status}</p>
 <p><strong>Billed to</strong><br>${billTo}</p>
-<table><thead><tr><th>Description</th><th class="r">Amount</th></tr></thead><tbody><tr><td>${esc(inv.description)}</td><td class="r">${money(inv.cents)}</td></tr></tbody>
+<table><thead><tr><th>Description</th><th class="r">Amount</th></tr></thead><tbody><tr><td>${esc(inv.description)}</td><td class="r">${money(inv.cents - inv.taxCents)}</td></tr>
+<tr><td>${esc(inv.taxNote || "Tax")}</td><td class="r">${money(inv.taxCents)}</td></tr></tbody>
 <tfoot><tr><th>Total</th><th class="r">${money(inv.cents)}</th></tr></tfoot></table>
-<p class="note">A prototype invoice for a demo account. Prices are hypotheses.</p></body></html>`;
+<p class="note">A prototype invoice for a demo account. Prices are hypotheses. Tax uses sample rates for this demo.</p></body></html>`;
   const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
   const a = document.createElement("a");
   a.href = url;
@@ -71,6 +72,12 @@ export function PortalScreen() {
             {b.card ? "Update card" : "Add a card"}
           </Button>
         </div>
+        {/* BIL-07 */}
+        {b.scheduled && (
+          <p role="status" className="mt-3 rounded-xl bg-[#f6e3c6] px-4 py-2 text-sm text-ink">
+            Scheduled change: {b.scheduled.label} from {longDate(b.scheduled.at)}. Change it on Plan and billing.
+          </p>
+        )}
       </section>
 
       <section aria-labelledby="inv-title" className="mt-6 overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
@@ -85,8 +92,8 @@ export function PortalScreen() {
               <caption className="sr-only">Invoices, newest first</caption>
               <thead className="border-y border-line bg-sky/60">
                 <tr>
-                  {["Date", "Number", "Description", "Amount", "Status", "File"].map((h) => (
-                    <th key={h} scope="col" className={cn("px-3 py-2 text-left font-medium text-ink first:pl-6", h === "Amount" && "text-right")}>
+                  {["Date", "Number", "Description", "Tax", "Amount", "Status", "File"].map((h) => (
+                    <th key={h} scope="col" className={cn("px-3 py-2 text-left font-medium text-ink first:pl-6", (h === "Amount" || h === "Tax") && "text-right")}>
                       {h}
                     </th>
                   ))}
@@ -100,6 +107,10 @@ export function PortalScreen() {
                       {inv.number}
                     </th>
                     <td className="px-3 py-3 text-ink">{inv.description}</td>
+                    <td className="px-3 py-3 text-right text-ink">
+                      <span className="font-mono whitespace-nowrap">{money(inv.taxCents)}</span>
+                      {inv.taxNote && <span className="block text-xs text-muted-foreground">{inv.taxNote}</span>}
+                    </td>
                     <td className="px-3 py-3 text-right font-mono whitespace-nowrap text-ink">{money(inv.cents)}</td>
                     <td className="px-3 py-3 text-ink">{inv.status}</td>
                     <td className="px-3 py-3 pr-6">

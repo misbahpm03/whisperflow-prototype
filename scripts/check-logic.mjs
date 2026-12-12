@@ -34,6 +34,7 @@ import { COMMAND_CLIPS } from "../src/lib/mock/clips.ts";
 import { pairKey, parseTermList, replacedPhrase } from "../src/lib/learn.ts";
 import { shortDate, toUK } from "../src/lib/spelling.ts";
 import { crossGuard, detectLanguage } from "../src/lib/language.ts";
+import { priceFor } from "../src/lib/mock/regional.ts";
 import { comboFromEvent, hotkeyProblem, matchesHotkey } from "../src/lib/hotkeys.ts";
 
 const clip = (id) => CLIPS.find((c) => c.id === id);
@@ -470,6 +471,55 @@ assert.equal(matchesHotkey({ code: "KeyD", altKey: false, shiftKey: true, ctrlKe
   assert.equal(r.add.length, 1200);
   assert.equal(r.skipped, 300);
   assert.ok(performance.now() - t0 < 200, "1,500 lines parse fast");
+}
+
+// plan changes, tax, regional pricing (BIL-07, BIL-11, BIL-12)
+{
+  const t0 = new Date(2026, 11, 12, 12);
+  let b = bill.checkout(bill.FREE, "pro_monthly", 1500, "Pro, monthly", 1, t0);
+  assert.equal(new Date(b.periodEnd).getDate(), 12, "a month: 12 Dec to 12 Jan");
+  const t10 = new Date(t0.getTime() + 10 * 864e5);
+  const p = bill.prorationPreview(b, { cents: 14400 }, t10, "", "");
+  // by hand: 31-day period, 21 days left: 1500 x 21 / 31 = 1016.13, so a credit of $10.16
+  assert.equal(p.daysLeft, 21);
+  assert.equal(p.credit, 1016);
+  assert.equal(p.subtotal, 14400 - 1016);
+  assert.equal(p.total, 13384, "$133.84 due today");
+  const up = bill.upgrade(b, "pro_annual", { cents: 14400, label: "Pro, billed annually", months: 12 }, p, t10);
+  assert.equal(up.plan, "pro_annual");
+  assert.equal(up.payments[0].cents, 13384);
+  assert.equal(new Date(up.periodEnd).getFullYear(), 2027);
+  assert.equal(bill.changeKind("pro_annual", "team"), "upgrade");
+  assert.equal(bill.changeKind("team", "pro_annual"), "downgrade");
+  // downgrade waits for the period end, then the clock applies it
+  const tax = bill.taxFor(1500, "GB", "");
+  assert.equal(tax.cents, 300, "UK VAT 20%");
+  let d = bill.scheduleDowngrade(up, "pro_monthly", { cents: 1500, label: "Pro, monthly", months: 1 }, tax);
+  assert.equal(d.scheduled.at, up.periodEnd);
+  assert.equal(bill.keepCurrentPlan(d).scheduled, null, "undo");
+  assert.equal(bill.resolve(d, t10).plan, "pro_annual", "not before the period end");
+  const after = bill.resolve(d, new Date(up.periodEnd));
+  assert.equal(after.plan, "pro_monthly");
+  assert.equal(after.scheduled, null);
+  assert.equal(after.payments[0].cents, 1800, "the new plan's first charge with VAT");
+  // tax per country
+  assert.equal(bill.taxFor(10000, "US", "").cents, 0);
+  assert.equal(bill.taxFor(10000, "DE", "").cents, 1900);
+  assert.equal(bill.taxFor(10000, "BD", "").cents, 1500);
+  const rc = bill.taxFor(10000, "DE", "DE123456789");
+  assert.equal(rc.cents, 0);
+  assert.ok(rc.reverseCharge && rc.note.includes("reverse-charged"));
+  assert.equal(bill.taxFor(10000, "DE", "DE12").cents, 1900, "a malformed VAT number is not reverse-charged");
+  assert.equal(bill.taxFor(-500, "GB", "").cents, 0, "no tax on a credit");
+  // regional
+  assert.equal(priceFor("pro_monthly", "BD").cents, 600);
+  assert.equal(priceFor("pro_monthly", "DE").cents, 1500);
+  assert.equal(priceFor("pro_annual", "ID").regional, true);
+  assert.equal(priceFor("team", "BD").cents, 21600, "regional price is for Pro");
+  // checkout with tax
+  const withTax = bill.checkout(bill.FREE, "pro_monthly", 1500, "Pro, monthly", 1, t0, { cents: 225, note: "VAT 15%" });
+  assert.equal(withTax.payments[0].cents, 1725);
+  assert.equal(withTax.priceCents, 1500);
 }
 
 console.log("check-logic: all passed");

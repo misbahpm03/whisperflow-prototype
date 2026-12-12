@@ -14,11 +14,12 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { addTeamBilling, checkout, longDate, money, savedCard, SEAT_YEAR_CENTS } from "@/lib/billing";
+import { addTeamBilling, checkout, COUNTRIES, longDate, money, savedCard, SEAT_YEAR_CENTS, taxFor } from "@/lib/billing";
+import { priceFor, REGIONAL } from "@/lib/mock/regional";
+import { TAX_NOTE } from "@/lib/mock/tax";
 import { seats as seatCount } from "@/lib/team";
 import { formatCard, formatExpiry, outcomeFor, TEST_CARDS, validateCard, type CardErrors, type CardInput } from "@/lib/card";
 import { now } from "@/lib/clock";
-import { CHARGE } from "@/lib/mock/plans";
 import { notify } from "@/lib/notify";
 import { useAppStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -35,6 +36,8 @@ export function CheckoutDialog() {
   const updateBilling = useAppStore((s) => s.updateBilling);
   const updateTeam = useAppStore((s) => s.updateTeam);
   const team = useAppStore((s) => (s.session ? s.accounts[s.session]?.team : null));
+  const details = useAppStore((s) => (s.session ? s.accounts[s.session]?.billing.details : null));
+  const country = details?.country ?? "";
   const [card, setCard] = useState<CardInput>(EMPTY);
   const [errors, setErrors] = useState<CardErrors>({});
   const [failure, setFailure] = useState<string | null>(null);
@@ -60,7 +63,11 @@ export function CheckoutDialog() {
       ? { cents: 0, label: "Update the card for your plan", months: 0 }
       : plan === "team_billing"
         ? { cents: teamSeats * SEAT_YEAR_CENTS, label: `Team, ${teamSeats} ${teamSeats === 1 ? "seat" : "seats"} at $18 a month, billed annually`, months: 12 }
-        : CHARGE[plan];
+        : priceFor(plan, country);
+  // BIL-11: tax for the billing country; a card update charges nothing
+  const taxed = plan !== "card" && plan !== "team_billing";
+  const tax = taxFor(taxed ? charge.cents : 0, country, details?.taxId ?? "");
+  const total = charge.cents + tax.cents;
   const close = () => openCheckout(null);
 
   const succeed = () => {
@@ -76,12 +83,12 @@ export function CheckoutDialog() {
       close();
       return notify.success("Team billing added", { description: `Paid ${money(charge.cents)} with a test card. Your team is on.` });
     }
-    updateBilling((b) => ({ ...checkout(b, plan, charge.cents, charge.label, charge.months, now()), card: saved }));
+    updateBilling((b) => ({ ...checkout(b, plan, charge.cents, charge.label, charge.months, now(), { cents: tax.cents, note: tax.note }), card: saved }));
     const end = useAppStore.getState();
     const b = end.session ? end.accounts[end.session]?.billing : null;
     close();
     notify.success(plan === "team" ? "You're on Team" : "You're on Pro", {
-      description: `Paid ${money(charge.cents)} with a test card. ${b?.periodEnd ? `Renews on ${longDate(b.periodEnd)}.` : ""}`,
+      description: `Paid ${money(total)} with a test card. ${b?.periodEnd ? `Renews on ${longDate(b.periodEnd)}.` : ""}`,
     });
   };
 
@@ -149,11 +156,62 @@ export function CheckoutDialog() {
                   "Nothing is charged now. The next renewal uses this card."
                 ) : (
                   <>
-                    {charge.label}. <span className="font-semibold">{money(charge.cents)} today.</span>
+                    {charge.label}. <span className="font-semibold">{money(total)} today.</span>
                   </>
                 )}
               </DialogDescription>
             </DialogHeader>
+
+            {taxed && (
+              <div className="space-y-3">
+                <div>
+                  <label htmlFor="checkout-country" className="mb-1.5 block text-sm font-medium text-ink">
+                    Billing country
+                  </label>
+                  <select
+                    id="checkout-country"
+                    value={country}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      updateBilling((b) => ({ ...b, details: { ...b.details, country: v } }));
+                    }}
+                    className={cn(field, "border-[var(--line-strong)]")}
+                  >
+                    <option value="">Choose a country</option>
+                    {COUNTRIES.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <table className="w-full text-sm">
+                  <caption className="sr-only">What you pay today</caption>
+                  <tbody className="divide-y divide-line text-ink">
+                    <tr>
+                      <th scope="row" className="py-1.5 text-left font-normal">
+                        {charge.label}
+                        {"regional" in charge && charge.regional && <span className="block text-xs text-muted-foreground">Regional price for {REGIONAL[country]}, a hypothesis</span>}
+                      </th>
+                      <td className="py-1.5 text-right font-mono tabular-nums">{money(charge.cents)}</td>
+                    </tr>
+                    <tr>
+                      <th scope="row" className="py-1.5 text-left font-normal">
+                        {tax.reverseCharge ? tax.note : tax.rate ? `${tax.label} ${Math.round(tax.rate * 100)}%` : `${tax.label}: ${tax.note}`}
+                      </th>
+                      <td className="py-1.5 text-right font-mono tabular-nums">{money(tax.cents)}</td>
+                    </tr>
+                    <tr className="font-semibold">
+                      <th scope="row" className="py-1.5 text-left">
+                        Total today
+                      </th>
+                      <td className="py-1.5 text-right font-mono tabular-nums">{money(total)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <p className="text-xs text-muted-foreground">{TAX_NOTE}.</p>
+              </div>
+            )}
 
             <div className="rounded-xl bg-sky p-4 text-sm">
               <p className="font-semibold text-ink">Test cards</p>
@@ -198,7 +256,7 @@ export function CheckoutDialog() {
 
               <div className="flex flex-wrap gap-3">
                 <Button type="submit" size="lg" disabled={busy}>
-                  {busy ? "Processing" : plan === "card" ? "Save card" : `Pay ${money(charge.cents)}`}
+                  {busy ? "Processing" : plan === "card" ? "Save card" : `Pay ${money(total)}`}
                 </Button>
                 <Button type="button" variant="quiet" className="h-12 px-5" onClick={close}>
                   Cancel
@@ -219,7 +277,7 @@ export function CheckoutDialog() {
           <AlertDialogHeader className="text-left">
             <AlertDialogTitle className="font-serif text-2xl text-ink">Confirm with your bank</AlertDialogTitle>
             <AlertDialogDescription className="text-muted-foreground">
-              {plan === "card" ? "Test bank. Approve or fail saving this card for WhisperFlow." : `Test bank. Approve or fail the ${money(charge.cents)} payment to WhisperFlow.`}
+              {plan === "card" ? "Test bank. Approve or fail saving this card for WhisperFlow." : `Test bank. Approve or fail the ${money(total)} payment to WhisperFlow.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="gap-3">

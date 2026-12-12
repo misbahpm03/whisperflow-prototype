@@ -2,7 +2,8 @@
 // each takes the billing state and the demo clock's "now" and returns the next state. The UI only calls these.
 // Plain module, no app imports (types only), so scripts/check-logic.mjs can run it under Node.
 
-import type { PlanId } from "./mock/plans.ts";
+import { CHARGE, type PlanId } from "./mock/plans.ts";
+import { TAX_RATES } from "./mock/tax.ts";
 
 export type BillingStatus = "free" | "trialing" | "active" | "past_due" | "canceling";
 
@@ -13,7 +14,13 @@ export type Payment = {
   cents: number;
   kind: "payment" | "refund";
   status: "paid" | "refunded" | "failed";
+  /** BIL-11: tax inside cents, and its line ("VAT 20%" or "VAT reverse-charged") */
+  taxCents?: number;
+  taxNote?: string;
 };
+
+/** BIL-07: a downgrade waits for the period end */
+export type Scheduled = { plan: PlanId; at: string; cents: number; label: string; months: number; taxCents: number; taxNote: string };
 
 export type BillingState = {
   status: BillingStatus;
@@ -30,6 +37,9 @@ export type BillingState = {
   /** BIL-04: the saved test card and the details printed on invoices */
   card: SavedCard | null;
   details: BillingDetails;
+  /** what the current period cost before tax, for proration (BIL-07) */
+  priceCents?: number;
+  scheduled?: Scheduled | null;
 };
 
 export type SavedCard = { brand: string; last4: string; expiry: string };
@@ -78,10 +88,20 @@ export function startTrial(b: BillingState, now: Date): BillingState {
   return { ...b, status: "trialing", plan: "pro_monthly", trialStart: iso(now), trialEnd: iso(addDays(now, TRIAL_DAYS)), trialUsed: true, droppedBecause: null };
 }
 
-export function checkout(b: BillingState, plan: PlanId, cents: number, label: string, months: number, now: Date): BillingState {
-  const payment: Payment = { id: id(now, "pay"), at: iso(now), description: label, cents, kind: "payment", status: "paid" };
+export function checkout(
+  b: BillingState,
+  plan: PlanId,
+  cents: number,
+  label: string,
+  months: number,
+  now: Date,
+  tax: { cents: number; note: string } = { cents: 0, note: "" }
+): BillingState {
+  const payment: Payment = { id: id(now, "pay"), at: iso(now), description: label, cents: cents + tax.cents, kind: "payment", status: "paid", taxCents: tax.cents, taxNote: tax.note };
   return {
     ...b,
+    priceCents: cents,
+    scheduled: null,
     status: "active",
     plan,
     periodEnd: iso(addMonths(now, months)),
@@ -131,8 +151,13 @@ export function refund(b: BillingState, now: Date): BillingState {
   return dropToFree({ ...b, payments: [row, ...payments] }, "refund");
 }
 
-/** Time-based moves the clock can cause on its own: grace runs out, or a cancel takes effect. */
+/** Time-based moves the clock can cause on its own: grace runs out, a cancel takes effect, or a downgrade starts. */
 export function resolve(b: BillingState, now: Date): BillingState {
+  if (b.status === "active" && b.scheduled && now >= new Date(b.scheduled.at)) {
+    const s = b.scheduled;
+    const payment: Payment = { id: id(now, "pay"), at: s.at, description: `${s.label} (scheduled change)`, cents: s.cents + s.taxCents, kind: "payment", status: "paid", taxCents: s.taxCents, taxNote: s.taxNote };
+    return { ...b, plan: s.plan, priceCents: s.cents, periodEnd: iso(addMonths(new Date(s.at), s.months)), scheduled: null, payments: [payment, ...b.payments] };
+  }
   if (b.status === "past_due" && b.graceEnd && now >= new Date(b.graceEnd)) return dropToFree(b, "payment");
   if (b.status === "canceling" && b.periodEnd && now >= new Date(b.periodEnd)) return dropToFree(b, "canceled");
   return b;
@@ -164,13 +189,23 @@ export const cardBrand = (number: string) => {
 };
 export const savedCard = (number: string, expiry: string): SavedCard => ({ brand: cardBrand(number), last4: number.replace(/\D/g, "").slice(-4), expiry });
 
-export type Invoice = { id: string; number: string; at: string; description: string; cents: number; status: "Paid" | "Refunded" | "Credit" };
+export type Invoice = { id: string; number: string; at: string; description: string; cents: number; taxCents: number; taxNote: string; status: "Paid" | "Refunded" | "Credit" };
 
 /** Every payment, refund and team line as an invoice, numbered in date order. */
 export function invoices(b: BillingState, teamLines: TeamLine[] = []): Invoice[] {
   const rows = [
-    ...b.payments.filter((p) => p.status !== "failed").map((p) => ({ id: p.id, at: p.at, description: p.description, cents: p.cents, status: (p.kind === "refund" ? "Refunded" : p.status === "refunded" ? "Refunded" : "Paid") as Invoice["status"] })),
-    ...teamLines.map((l) => ({ id: l.id, at: l.at, description: l.description, cents: l.cents, status: (l.cents < 0 ? "Credit" : "Paid") as Invoice["status"] })),
+    ...b.payments
+      .filter((p) => p.status !== "failed")
+      .map((p) => ({
+        id: p.id,
+        at: p.at,
+        description: p.description,
+        cents: p.cents,
+        taxCents: p.taxCents ?? 0,
+        taxNote: p.taxNote ?? "",
+        status: (p.kind === "refund" ? "Refunded" : p.status === "refunded" ? "Refunded" : "Paid") as Invoice["status"],
+      })),
+    ...teamLines.map((l) => ({ id: l.id, at: l.at, description: l.description, cents: l.cents, taxCents: 0, taxNote: "", status: (l.cents < 0 ? "Credit" : "Paid") as Invoice["status"] })),
   ].sort((x, y) => x.at.localeCompare(y.at));
   return rows.map((r, i) => ({ ...r, number: `WF-${new Date(r.at).getFullYear()}-${String(i + 1).padStart(4, "0")}` })).reverse();
 }
@@ -185,6 +220,9 @@ export const COUNTRIES: { code: string; name: string }[] = [
   { code: "EL", name: "Greece" },
   { code: "GB", name: "United Kingdom" },
   { code: "US", name: "United States" },
+  { code: "IN", name: "India" },
+  { code: "PK", name: "Pakistan" },
+  { code: "ID", name: "Indonesia" },
 ];
 
 /** Why a tax ID doesn't fit the country, or null. Empty is fine: a tax ID is optional. */
@@ -286,3 +324,60 @@ export function badgeText(b: BillingState, now: Date): string {
   if (b.status === "canceling") return `${planName(b, now)} until ${longDate(b.periodEnd)}`;
   return planName(b, now);
 }
+
+// ---------- BIL-11: tax per country, with reverse charge for a German business VAT number
+
+export type Tax = { rate: number; cents: number; label: string; note: string; reverseCharge: boolean };
+
+export function taxFor(subtotal: number, country: string, taxId: string): Tax {
+  const r = TAX_RATES[country];
+  if (!r) return { rate: 0, cents: 0, label: "Tax", note: "No sample rate for this country", reverseCharge: false };
+  if (country === "DE" && taxId.trim() && !taxIdProblem("DE", taxId)) {
+    return { rate: 0, cents: 0, label: "VAT", note: `VAT reverse-charged (${taxId.replace(/[\s.-]/g, "").toUpperCase()})`, reverseCharge: true };
+  }
+  const cents = subtotal > 0 ? Math.round(subtotal * r.rate) : 0;
+  return { rate: r.rate, cents, label: r.label, note: r.note ?? `${r.label} ${Math.round(r.rate * 100)}%`, reverseCharge: false };
+}
+
+// ---------- BIL-07: upgrades now (prorated), downgrades at period end
+
+const RANK: Record<PlanId, number> = { pro_monthly: 1, pro_annual: 2, team: 3 };
+export const changeKind = (from: PlanId, to: PlanId) => (RANK[to] > RANK[from] ? "upgrade" : RANK[to] < RANK[from] ? "downgrade" : null);
+
+export type Preview = { credit: number; daysLeft: number; charge: number; subtotal: number; tax: Tax; total: number };
+
+/** Credit for the unused part of this period (what it cost, times the time left over its length), the new plan's
+ * full price from today, then tax on the difference. */
+export function prorationPreview(b: BillingState, price: { cents: number }, now: Date, country: string, taxId: string): Preview {
+  const end = new Date(b.periodEnd ?? now);
+  const months = b.plan ? CHARGE[b.plan].months : 1;
+  const start = addMonths(end, -months);
+  const left = Math.max(0, end.getTime() - now.getTime());
+  const paid = b.priceCents ?? (b.plan ? CHARGE[b.plan].cents : 0);
+  const credit = Math.round((paid * left) / (end.getTime() - start.getTime()));
+  const subtotal = price.cents - credit;
+  const tax = taxFor(Math.max(0, subtotal), country, taxId);
+  return { credit, daysLeft: Math.ceil(left / DAY), charge: price.cents, subtotal, tax, total: Math.max(0, subtotal) + tax.cents };
+}
+
+export function upgrade(b: BillingState, to: PlanId, price: { cents: number; label: string; months: number }, p: Preview, now: Date): BillingState {
+  if (b.status !== "active" || !b.plan || changeKind(b.plan, to) !== "upgrade") return b;
+  const payment: Payment = {
+    id: id(now, "pay"),
+    at: iso(now),
+    description: `Upgrade to ${price.label}: ${money(p.charge)} less ${money(p.credit)} credit for ${p.daysLeft} unused days`,
+    cents: p.total,
+    kind: "payment",
+    status: "paid",
+    taxCents: p.tax.cents,
+    taxNote: p.tax.note,
+  };
+  return { ...b, plan: to, priceCents: price.cents, periodEnd: iso(addMonths(now, price.months)), scheduled: null, payments: [payment, ...b.payments] };
+}
+
+export function scheduleDowngrade(b: BillingState, to: PlanId, price: { cents: number; label: string; months: number }, tax: Tax): BillingState {
+  if (b.status !== "active" || !b.plan || !b.periodEnd || changeKind(b.plan, to) !== "downgrade") return b;
+  return { ...b, scheduled: { plan: to, at: b.periodEnd, cents: price.cents, label: price.label, months: price.months, taxCents: tax.cents, taxNote: tax.note } };
+}
+
+export const keepCurrentPlan = (b: BillingState): BillingState => ({ ...b, scheduled: null });

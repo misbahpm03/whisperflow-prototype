@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AccountMenu } from "@/components/app/account-menu";
 import { JudgeTools } from "@/components/app/judge-tools";
-import { BillingWatch, PastDueBanner, PlanBadge } from "@/components/billing/billing-chrome";
+import { BillingWatch, FairUseNotice, PastDueBanner, PlanBadge } from "@/components/billing/billing-chrome";
 import { CheckoutDialog } from "@/components/billing/checkout-dialog";
 import { RetryQueue } from "@/components/app/retry-queue";
 import { Logo } from "@/components/logo";
@@ -131,6 +131,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </p>
         )}
         <PastDueBanner />
+        <FairUseNotice />
         {children}
       </main>
       <RetryQueue />

@@ -23,7 +23,7 @@ The scope numbers the stretch batches 9 to 19. This list numbers them 11 to 21, 
 | 13 | Stretch A: Prompt and Command Mode extras | CMD-04, CMD-05, CMD-06, CMD-07, CMD-08, INS-07 | Not started |
 | 14 | Stretch H: Integrations | INT-02, INT-03 | Done (built before step 13; see the note) |
 | 15 | Stretch C: Personalization and language | DIC-02, SET-05, HIS-05, CAP-10, CAP-11, ONB-07 | Done |
-| 16 | Stretch F: Plan changes | BIL-07, BIL-11, BIL-12, LIM-06 | Not started |
+| 16 | Stretch F: Plan changes | BIL-07, BIL-11, BIL-12, LIM-06 | Done |
 | 17 | Stretch J: Admin extras | ADM-03, ADM-05 | Not started |
 | 18 | Stretch I: Accessibility extras | ACC-02, ACC-03 | Not started |
 | 19 | Stretch E: Support and status | SUP-02, SUP-04 | Not started |
@@ -221,3 +221,13 @@ Done: DIC-02, SET-05, HIS-05, CAP-10, CAP-11, ONB-07.
 - Mixed language in, English out (CAP-11): with translation on, the English version is used and shown next to the original ("Original" and "English") on the result and in What AI changed. The meaning guard checks across the two: every name, time and number in the original must be in the English, and the result says which are missing if any. History keeps both.
 - Seed your dictionary (ONB-07): "Paste a list" on Settings, Dictionary and as an optional setup step after the editor extension step. Split by line or comma, trimmed, empty lines dropped, duplicates removed case-insensitively (first spelling kept, so iOS stays iOS), known terms skipped, then "Added 12 terms, skipped 3 duplicates". 1,100 pasted lines take about a third of a second; the dictionary shows 50 a page.
 - `npm run check:logic` covers the fix diff, UK spelling (backticks, names), date formats, language detection on every clip, the cross-language guard, and parsing 1,500 lines.
+
+### Step 16: Stretch F, plan changes (done)
+
+Done: BIL-07, BIL-11, BIL-12, LIM-06. Every date uses the demo clock.
+
+- Upgrade and downgrade (BIL-07), pure functions in `src/lib/billing.ts`. Upgrades (Pro monthly to Pro annual, Pro to Team) take effect now. The preview is a table: credit for the unused days (what this period cost, times the time left over its length), the new plan's price from today, the subtotal, tax and the total due today, to the cent. Confirm charges the saved test card and adds an invoice line (or opens checkout if no card is saved). Downgrades (Pro annual to Pro monthly, Team to Pro) are scheduled for the period end: "Changes to Pro monthly on <date>. You keep everything until then." with "Keep my current plan". The scheduled change shows on /billing and in the portal, and Judge tools "Jump to period end" applies it. Checked by hand: 24 of 31 days left on $15 gives a $11.61 credit and $132.39 due for Pro annual.
+- Sales tax and VAT (BIL-11): sample rates in `src/lib/mock/tax.ts` (US 0% with a by-state note, UK 20% VAT, Germany 19% VAT, Bangladesh 15% VAT), labelled "Sample rates for this demo". Checkout has a billing country select and a tax line; the proration preview and invoices (table and download) show tax too. A valid German VAT number in the portal (the step 10 check) gives "VAT reverse-charged" at 0%, printed on the invoice.
+- Regional pricing (BIL-12): Bangladesh, India, Pakistan and Indonesia get Pro at $6 a month ($5 a month billed annually), in `src/lib/mock/regional.ts`. The plans section has a billing country picker that defaults to the saved country; Pro shows "Regional price for <country>. A price hypothesis we are testing." and checkout charges it. The picker, checkout and the portal share one saved billing country.
+- Fair use (LIM-06): the plans section, and /billing on Pro and Team, say "Pro has no weekly word limit. If use is extreme (for example 200,000 words a week) we may reach out to check it is you. We never block you." Judge tools "Simulate extreme use" shows a calm notice on a paid account and dictation keeps working; on Free it explains that Free has its 2,000-word limit.
+- `npm run check:logic` covers the proration example, scheduling, undo and the period-end change, tax per country, reverse charge, regional prices and checkout with tax.

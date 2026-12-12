@@ -132,6 +132,8 @@ export type AccountState = {
   audioClearedAt: string | null;
   /** PRV-09 */
   devices: Device[];
+  /** LIM-06: Judge tools "Simulate extreme use" shows a calm notice; nothing is ever blocked */
+  fairUseNotice: boolean;
   /** DIC-02: "old to new" pairs the user said No to, so they aren't offered again */
   learnDismissed: string[];
   /** step 14: the mock team chat and issue tracker */
@@ -235,6 +237,7 @@ export function seedAccount(email: string): AccountState {
     team: a.role === "owner" ? seedTeam(seededNow) : null,
     audioClearedAt: null,
     learnDismissed: [],
+    fairUseNotice: false,
     devices: seedDevices(seededNow, a.plan === "pro" ? "Berlin" : "Dhaka"),
     // connected for pro@, not yet for demo@
     integrations: seedIntegrations(seededNow, a.plan === "pro"),

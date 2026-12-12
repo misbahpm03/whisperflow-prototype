@@ -34,6 +34,24 @@ export function PlanBadge() {
 }
 
 /** BIL-05: shown on every app page while a renewal is failing. */
+/** LIM-06: extreme use on a paid plan gets a calm note, never a block. */
+export function FairUseNotice() {
+  const account = useAccount();
+  const patchAccount = useAppStore((s) => s.patchAccount);
+  if (!account?.fairUseNotice) return null;
+  return (
+    <div role="status" className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface px-5 py-4 text-sm text-ink ring-1 ring-line">
+      <p className="max-w-2xl">
+        <span className="font-semibold">You dictated over 200,000 words this week.</span> That&apos;s fine: Pro has no weekly limit, and nothing is
+        blocked. We may email you to check it&apos;s you.
+      </p>
+      <button type="button" className="m-link min-h-11 text-sm" onClick={() => patchAccount(() => ({ fairUseNotice: false }))}>
+        Dismiss
+      </button>
+    </div>
+  );
+}
+
 export function PastDueBanner() {
   const account = useAccount();
   const openCheckout = useAppStore((s) => s.openCheckout);
@@ -64,7 +82,10 @@ export function BillingWatch() {
     const next = resolve(billing, now());
     if (next === billing) return;
     updateBilling(() => next);
-    if (next.droppedBecause === "payment") {
+    // BIL-07: a scheduled downgrade started at the period end
+    if (billing.scheduled && !next.scheduled && next.status === "active") {
+      notify.info("Your plan changed", { description: `${billing.scheduled.label} starts today, as scheduled.` });
+    } else if (next.droppedBecause === "payment") {
       notify.info("You're on Free now", { description: "We couldn't charge your card for 7 days. Your history, dictionary and settings are kept." });
     } else if (next.droppedBecause === "canceled") {
       notify.info("Your plan has ended", { description: "You're on Free now. Nothing was deleted." });

@@ -19,7 +19,10 @@ import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   cancel,
+  changeKind,
+  COUNTRIES,
   daysLeft,
+  keepCurrentPlan,
   dropToFree,
   hasPro,
   longDate,
@@ -31,7 +34,9 @@ import {
   trialExpired,
 } from "@/lib/billing";
 import { now, useNow } from "@/lib/clock";
-import { CHARGE, PLANS, PRICES_NOTE, type Billing } from "@/lib/mock/plans";
+import { PLANS, PRICES_NOTE, type Billing, type PlanId } from "@/lib/mock/plans";
+import { priceFor, REGIONAL } from "@/lib/mock/regional";
+import { PLAN_NAME, PlanChangeDialog } from "@/components/billing/plan-change";
 import { notify } from "@/lib/notify";
 import { useAccount, useAppStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -41,6 +46,10 @@ import { cn } from "@/lib/utils";
 
 const REASONS = ["Too expensive", "Not using it enough", "Missing a feature", "Switching tools"];
 const PLAN_LABEL = { pro_monthly: "Pro, monthly", pro_annual: "Pro, billed annually", team: "Team, billed annually" } as const;
+// LIM-06: paid plans have no weekly limit, and fair use never blocks
+const FAIR_USE =
+  "Pro has no weekly word limit. If use is extreme (for example 200,000 words a week) we may reach out to check it is you. We never block you.";
+
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 export function BillingScreen() {
@@ -55,6 +64,8 @@ export function BillingScreen() {
   const [reasonError, setReasonError] = useState(false);
   const [refundOpen, setRefundOpen] = useState(false);
   const [announce, setAnnounce] = useState("");
+  // BIL-07: the plan the change dialog is for
+  const [changeTo, setChangeTo] = useState<PlanId | null>(null);
   const ids = { note: useId(), reason: useId() };
 
   if (!account) return null;
@@ -167,6 +178,28 @@ export function BillingScreen() {
         </div>
         <p className="text-lg leading-relaxed text-ink">{status}</p>
         {dropped && <p className="rounded-xl bg-sky px-4 py-3 text-sm text-ink">{droppedText[dropped]}</p>}
+        {/* BIL-07: a downgrade waiting for the period end */}
+        {b.scheduled && b.status === "active" && (
+          <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#f6e3c6] px-4 py-3 text-sm text-ink">
+            <span>
+              Changes to {PLAN_NAME[b.scheduled.plan]} on {longDate(b.scheduled.at)}. You keep everything until then.
+            </span>
+            <Button
+              type="button"
+              variant="quiet"
+              className="h-11 px-4"
+              onClick={() => {
+                updateBilling(keepCurrentPlan);
+                say(`Kept ${PLAN_NAME[b.plan!]}. Nothing changes on ${longDate(b.periodEnd)}.`);
+                notify.success("Kept your current plan", { description: "The scheduled change is off." });
+              }}
+            >
+              Keep my current plan
+            </Button>
+          </div>
+        )}
+        {/* LIM-06 */}
+        {pro && <p className="text-sm text-muted-foreground">{FAIR_USE}</p>}
 
         <div className="flex flex-wrap gap-3">
           {b.status === "free" && !b.trialUsed && (
@@ -227,6 +260,29 @@ export function BillingScreen() {
           <h2 id="plans-title" className="font-serif text-2xl text-ink">
             Plans
           </h2>
+          {/* BIL-12: prices for the billing country; the same saved country checkout and the portal use */}
+          <div className="flex items-center gap-2">
+            <label htmlFor="plans-country" className="text-sm font-medium text-ink">
+              Billing country
+            </label>
+            <select
+              id="plans-country"
+              value={b.details.country}
+              onChange={(e) => {
+                const v = e.target.value;
+                updateBilling((x) => ({ ...x, details: { ...x.details, country: v } }));
+                say(REGIONAL[v] ? `Regional price for ${REGIONAL[v]}: Pro is $6 a month.` : "Prices updated.");
+              }}
+              className="h-11 rounded-lg border border-[var(--line-strong)] bg-[#fbfdff] px-2 text-sm text-ink"
+            >
+              <option value="">Choose a country</option>
+              {COUNTRIES.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
           <div role="group" aria-label="Billing period" className="inline-flex rounded-full bg-[#dde8f3] p-1">
             {(["monthly", "annual"] as Billing[]).map((p) => (
               <button
@@ -246,10 +302,14 @@ export function BillingScreen() {
         </div>
         <ul className="mt-4 space-y-3">
           {PLANS.map((p) => {
-            const [amount, unit] = p.price(period);
-            const current = p.name === "Free" ? !pro : p.name === "Team" ? pro && b.plan === "team" : pro && b.plan !== "team";
-            const target = p.name === "Team" ? "team" : proPlan;
-            const canBuy = p.name !== "Free" && !current && b.status !== "past_due";
+            const regional = p.name === "Pro" && !!REGIONAL[b.details.country];
+            const [amount, unit] = regional ? (period === "monthly" ? ["$6", "a month"] : ["$5", "a month, billed annually"]) : p.price(period);
+            // on a paid plan, Pro monthly and Pro annual are different plans; during a trial Pro is current
+            const current =
+              p.name === "Free" ? !pro : p.name === "Team" ? pro && b.plan === "team" : pro && b.plan !== "team" && (b.status !== "active" || b.plan === proPlan);
+            const target: PlanId = p.name === "Team" ? "team" : proPlan;
+            const change = b.status === "active" && b.plan && p.name !== "Free" && !current ? changeKind(b.plan, target) : null;
+            const canBuy = p.name !== "Free" && !current && b.status !== "past_due" && b.status !== "active";
             return (
               <li
                 key={p.name}
@@ -265,13 +325,19 @@ export function BillingScreen() {
                     <span className="font-serif text-2xl text-ink tabular-nums">{amount}</span>
                     {unit && <span className="text-sm text-muted-foreground">{unit}</span>}
                   </p>
+                  {regional && <p className="mt-1 text-sm text-ink">Regional price for {REGIONAL[b.details.country]}. A price hypothesis we are testing.</p>}
                 </div>
                 {canBuy && (
                   <Button type="button" className="h-11 px-5" onClick={() => openCheckout(target)}>
                     Choose {p.name}
                     <span className="sr-only">
-                      , {money(CHARGE[target].cents)} today
+                      , {money(priceFor(target, b.details.country).cents)} today
                     </span>
+                  </Button>
+                )}
+                {change && (
+                  <Button type="button" variant={change === "upgrade" ? "default" : "quiet"} className="h-11 px-5" onClick={() => setChangeTo(target)}>
+                    {change === "upgrade" ? `Upgrade to ${PLAN_NAME[target]}` : `Switch to ${PLAN_NAME[target]}`}
                   </Button>
                 )}
               </li>
@@ -279,6 +345,8 @@ export function BillingScreen() {
           })}
         </ul>
         <p className="mt-4 text-sm text-muted-foreground">{PRICES_NOTE}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{FAIR_USE}</p>
+        <PlanChangeDialog to={changeTo} onClose={() => setChangeTo(null)} onSay={say} />
       </section>
 
       <section aria-labelledby="payments-title" className="mt-10">
