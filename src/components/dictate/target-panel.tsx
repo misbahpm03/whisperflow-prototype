@@ -8,17 +8,9 @@ import { cn } from "@/lib/utils";
 // Each has one text field. Clicking the field puts a simulated cursor in it; clicking the app's background
 // takes it away, as in a real app where nothing has focus.
 
-export type AppId = "chat" | "email" | "code" | "ai" | "page";
+import { TARGETS, type AppId } from "@/lib/mock/targets";
 
-export const TARGETS: { id: AppId; label: string; field: string; placeholder: string }[] = [
-  { id: "chat", label: "Chat", field: "message box", placeholder: "Message #team" },
-  { id: "email", label: "Email", field: "email body", placeholder: "Write your email" },
-  { id: "code", label: "Code editor", field: "commit message", placeholder: "Commit message" },
-  { id: "ai", label: "AI chat", field: "prompt box", placeholder: "Ask anything" },
-  { id: "page", label: "In this page", field: "dictation box", placeholder: "Your words land here" },
-];
-
-export const targetLabel = (id: string) => TARGETS.find((t) => t.id === id)?.label ?? id;
+export { TARGETS, targetLabel, type AppId } from "@/lib/mock/targets";
 
 type Props = {
   app: AppId;

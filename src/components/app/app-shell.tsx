@@ -5,8 +5,10 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AccountMenu } from "@/components/app/account-menu";
 import { JudgeTools } from "@/components/app/judge-tools";
+import { RetryQueue } from "@/components/app/retry-queue";
 import { Logo } from "@/components/logo";
 import { Toaster } from "@/components/ui/sonner";
+import { useOnline } from "@/lib/online";
 import { useAccount } from "@/lib/store";
 import { useHydrated } from "@/lib/store/hydration";
 import { cn } from "@/lib/utils";
@@ -28,6 +30,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const firstPath = useRef(true);
+  const online = useOnline();
 
   // signed out: back to sign in
   useEffect(() => {
@@ -95,9 +98,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         ))}
       </nav>
 
-      <main id="main" className="px-4 pt-36 pb-28 sm:px-8 md:ml-56 md:pt-28">
+      <main id="main" className={cn("px-4 pb-28 sm:px-8 md:ml-56", online ? "pt-36 md:pt-28" : "pt-48 md:pt-40")}>
+        {/* PLT-04: a slim notice while offline */}
+        {!online && (
+          <p
+            role="status"
+            className="fixed inset-x-0 top-[7.5rem] z-20 flex min-h-11 items-center justify-center bg-[#f6e3c6] px-4 text-center text-sm font-medium text-ink md:top-16 md:left-56"
+          >
+            Offline. Recording still works, and we&apos;ll retry when you&apos;re back.
+          </p>
+        )}
         {children}
       </main>
+      <RetryQueue />
 
       <JudgeTools />
       <Toaster />

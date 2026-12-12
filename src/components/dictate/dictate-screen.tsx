@@ -9,6 +9,7 @@ import { countWords, processClip, type Level } from "@/lib/dictation";
 import { matchesHotkey, releasesHotkey } from "@/lib/hotkeys";
 import { CLIPS, FILE_CLIP, FILE_MAX_SECONDS, FILE_TYPES, findClip, type Clip } from "@/lib/mock/clips";
 import { notify } from "@/lib/notify";
+import { isOnlineNow } from "@/lib/online";
 import { useAccount, useAppStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
@@ -25,8 +26,6 @@ const LEVELS: { id: Level; label: string }[] = [
   { id: "standard", label: "Standard" },
 ];
 
-const join = (field: string, text: string, multiline: boolean) => (field ? `${field}${multiline ? "\n\n" : " "}${text}` : text);
-
 async function copyText(text: string) {
   try {
     await navigator.clipboard.writeText(text);
@@ -42,13 +41,18 @@ export function DictateScreen() {
   const setOverlay = useAppStore((s) => s.setOverlay);
   const addHistory = useAppStore((s) => s.addHistory);
   const updateHistory = useAppStore((s) => s.updateHistory);
+  const setDictate = useAppStore((s) => s.setDictate);
+  const insertText = useAppStore((s) => s.insertText);
   const level = account?.settings.cleanupLevel ?? "standard";
   const hotkeys = account!.settings.hotkeys;
 
   const [clipId, setClipId] = useState(CLIPS[0].id);
   const [app, setApp] = useState<AppId>("chat");
-  const [fields, setFields] = useState<Record<AppId, string>>({ chat: "", email: "", code: "", ai: "", page: "" });
-  const [cursor, setCursor] = useState<Record<AppId, boolean>>({ chat: true, email: false, code: false, ai: false, page: false });
+  // the fields and cursor live in the store, so History can insert into the field that last had the cursor
+  const { fields, cursor } = account!.dictate;
+  const setFields = (fn: (f: Record<AppId, string>) => Record<AppId, string>) => setDictate((d) => ({ fields: fn(d.fields) }));
+  const setCursor = (id: AppId, on: boolean) =>
+    setDictate((d) => ({ cursor: { ...d.cursor, [id]: on }, lastCursor: on ? id : d.lastCursor === id ? null : d.lastCursor }));
   const [phase, setPhase] = useState<PillPhase>("idle");
   const [doneText, setDoneText] = useState("Done");
   const [elapsed, setElapsed] = useState(0);
@@ -78,12 +82,15 @@ export function DictateScreen() {
   };
 
   /** Put text at the simulated cursor of the active app (INS-01: once, final text only). */
-  const insertAtCursor = (text: string): AppId | null => {
-    const { app, cursor } = live.current;
-    if (!cursor[app]) return null;
-    setFields((f) => ({ ...f, [app]: join(f[app], text, app === "email" || app === "page") }));
-    return app;
-  };
+  const insertAtCursor = useCallback(
+    (text: string): AppId | null => {
+      const { app, cursor } = live.current;
+      if (!cursor[app]) return null;
+      insertText(app, text);
+      return app;
+    },
+    [insertText]
+  );
 
   /** Finish a dictation: clean-up, guard, silence filter, insert or keep, history. */
   const finish = useCallback(
@@ -94,8 +101,10 @@ export function DictateScreen() {
         show("silent", "Didn't hear anything. Nothing was inserted.", 2600);
         return;
       }
-      const target = mode === "dictation" ? insertAtCursor(r.final) : null;
-      const status = target ? "inserted" : "not inserted";
+      // PLT-04: offline, the dictation is kept and retried later; it never lands in the app
+      const offline = mode === "dictation" && !isOnlineNow();
+      const target = mode === "dictation" && !offline ? insertAtCursor(r.final) : null;
+      const status = offline ? "offline" : target ? "inserted" : "not inserted";
       const entryId = addHistory({
         app: mode === "file" ? "file" : app,
         mode,
@@ -122,7 +131,11 @@ export function DictateScreen() {
         kept: r.guard.kept,
         status,
       });
-      if (target) {
+      if (offline) {
+        setDoneText("Saved offline");
+        show("done", "Offline. Saved, and it retries when you're back.", 2600);
+        notify.info("Offline, will retry", { description: "Your dictation is saved. It goes to History once you're back online." });
+      } else if (target) {
         setLastInsert({ app: target, text: r.final, entryId });
         setDoneText("Inserted");
         show("done", `Inserted in ${appLabel}.`, 2600);
@@ -136,7 +149,7 @@ export function DictateScreen() {
         });
       }
     },
-    [addHistory, show]
+    [addHistory, show, insertAtCursor]
   );
 
   const startRecording = useCallback(() => {
@@ -178,7 +191,7 @@ export function DictateScreen() {
     const target = insertAtCursor(last.final);
     if (!target) return notify.error("Click a text field first", "pasting-fails", { description: "Paste last needs a field with the cursor." });
     notify.success("Pasted your last dictation", { description: `Into ${targetLabel(target)}.` });
-  }, [account?.history]);
+  }, [account?.history, insertAtCursor]);
 
   // page hotkeys: hold the record hotkey, the paste-last hotkey, Esc to cancel
   useEffect(() => {
@@ -276,7 +289,7 @@ export function DictateScreen() {
           onApp={setApp}
           fields={fields}
           cursor={cursor}
-          onCursor={(id, on) => setCursor((c) => ({ ...c, [id]: on }))}
+          onCursor={setCursor}
           onCopyPage={() => void copyText(fields.page)}
           onClearPage={() => setFields((f) => ({ ...f, page: "" }))}
         />

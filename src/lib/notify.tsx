@@ -6,11 +6,11 @@ import { findGuide, type HelpSlug } from "@/lib/mock/help";
 
 // NOT-01: short notices. An error carries a "How to fix" link to its help guide (SUP-01).
 
-type Opts = { description?: string; action?: { label: string; onClick: () => void } };
+type Opts = { description?: React.ReactNode; action?: { label: string; onClick: () => void }; duration?: number };
 
 export const notify = {
-  success: (message: string, o: Opts = {}) => toast.success(message, { description: o.description, action: o.action }),
-  info: (message: string, o: Opts = {}) => toast.info(message, { description: o.description, action: o.action }),
+  success: (message: string, o: Opts = {}) => toast.success(message, { description: o.description, action: o.action, duration: o.duration }),
+  info: (message: string, o: Opts = {}) => toast.info(message, { description: o.description, action: o.action, duration: o.duration }),
   error: (message: string, help: HelpSlug, o: Opts = {}) => {
     const guide = findGuide(help);
     return toast.error(message, {

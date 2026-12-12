@@ -4,6 +4,8 @@ import { create } from "zustand";
 import { persist, type PersistStorage, type StorageValue } from "zustand/middleware";
 import type { Level } from "@/lib/dictation";
 import { ACCOUNTS, findAccount, type Plan, type Role } from "@/lib/mock/accounts";
+import { seedHistory } from "@/lib/mock/history";
+import { emptyFields, type AppId } from "@/lib/mock/targets";
 
 // One store, saved per account under "wf:v1:<email>" plus "wf:v1:session". Later steps add fields to AccountState.
 
@@ -22,9 +24,15 @@ export type HistoryEntry = {
   cleaned: string;
   final: string;
   words: number;
-  status: "inserted" | "not inserted";
+  /** offline: saved while offline, waiting to retry (PLT-04); retried: a late success, kept in History (CAP-07) */
+  status: HistoryStatus;
   guardKept: boolean;
 };
+
+export type HistoryStatus = "inserted" | "not inserted" | "needs retry" | "retrying" | "offline" | "retried";
+
+/** The Dictate panel's fields and simulated cursor, kept so History can insert into them (HIS-03). */
+export type DictateState = { fields: Record<AppId, string>; cursor: Record<AppId, boolean>; lastCursor: AppId | null };
 
 export type AccountState = {
   email: string;
@@ -36,6 +44,7 @@ export type AccountState = {
   /** CAP-03: where the overlay pill was dragged, in px from the top left; null is the default spot */
   overlay: { x: number; y: number } | null;
   history: HistoryEntry[];
+  dictate: DictateState;
   seededAt: string;
 };
 
@@ -44,6 +53,14 @@ export const DEFAULT_HOTKEYS: Hotkeys = { record: "Alt+Space", pasteLast: "Alt+S
 type Persisted = { session: string | null; accounts: Record<string, AccountState> };
 
 type Store = Persisted & {
+  /** the Judge tools "Go offline" switch (not saved: a reload is back online) */
+  demoOffline: boolean;
+  setDemoOffline: (on: boolean) => void;
+  setDictate: (fn: (d: DictateState) => Partial<DictateState>) => void;
+  /** put text at the end of a Dictate field, as a dictation lands at the cursor (INS-01) */
+  insertText: (app: AppId, text: string) => void;
+  deleteHistory: (ids: string[]) => HistoryEntry[];
+  restoreHistory: (entries: HistoryEntry[]) => void;
   signIn: (email: string) => boolean;
   signOut: () => void;
   resetDemoData: () => void;
@@ -68,7 +85,8 @@ export function seedAccount(email: string): AccountState {
     contactMessages: [],
     settings: { cleanupLevel: "standard", hotkeys: { ...DEFAULT_HOTKEYS } },
     overlay: null,
-    history: [],
+    history: seedHistory(),
+    dictate: { fields: emptyFields(), cursor: { chat: true, email: false, code: false, ai: false, page: false }, lastCursor: "chat" },
     seededAt: new Date().toISOString(),
   };
 }
@@ -128,6 +146,26 @@ export const useAppStore = create<Store>()(
         return true;
       },
       signOut: () => set({ session: null }),
+      demoOffline: false,
+      setDemoOffline: (on) => set({ demoOffline: on }),
+      setDictate: (fn) => patchMe(set, get, (a) => ({ dictate: { ...a.dictate, ...fn(a.dictate) } })),
+      insertText: (app, text) =>
+        patchMe(set, get, (a) => {
+          const f = a.dictate.fields[app];
+          const sep = app === "email" || app === "page" ? "\n\n" : " ";
+          return { dictate: { ...a.dictate, fields: { ...a.dictate.fields, [app]: f ? `${f}${sep}${text}` : text } } };
+        }),
+      deleteHistory: (ids) => {
+        const email = get().session;
+        const gone = email ? (get().accounts[email]?.history ?? []).filter((h) => ids.includes(h.id)) : [];
+        patchMe(set, get, (a) => ({ history: a.history.filter((h) => !ids.includes(h.id)) }));
+        return gone;
+      },
+      restoreHistory: (entries) =>
+        patchMe(set, get, (a) => {
+          const have = new Set(a.history.map((h) => h.id));
+          return { history: [...a.history, ...entries.filter((e) => !have.has(e.id))].sort((x, y) => y.at.localeCompare(x.at)) };
+        }),
       resetDemoData: () => set({ accounts: seedAll() }),
       setCleanupLevel: (level) => patchMe(set, get, (a) => ({ settings: { ...a.settings, cleanupLevel: level } })),
       setOverlay: (pos) => patchMe(set, get, () => ({ overlay: pos })),
@@ -159,7 +197,9 @@ export const useAppStore = create<Store>()(
         const accounts = { ...current.accounts };
         for (const [email, saved] of Object.entries(p.accounts ?? {})) {
           const seed = current.accounts[email];
-          accounts[email] = seed ? { ...seed, ...saved, settings: { ...seed.settings, ...saved.settings } } : saved;
+          accounts[email] = seed
+            ? { ...seed, ...saved, settings: { ...seed.settings, ...saved.settings }, dictate: { ...seed.dictate, ...saved.dictate } }
+            : saved;
         }
         return { ...current, session: p.session ?? null, accounts };
       },

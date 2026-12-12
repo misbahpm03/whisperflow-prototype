@@ -1,13 +1,14 @@
 "use client";
 
 import { useRef } from "react";
+import { cn } from "@/lib/utils";
 import { notify } from "@/lib/notify";
+import { useOnline } from "@/lib/online";
 import { useAppStore } from "@/lib/store";
 
 // The Judge tools drawer from docs/prototype-scope.md section 2. Buttons arrive with the steps that need them.
 const LATER = [
   { label: "Jump to day 14 of the trial", step: 5 },
-  { label: "Go offline", step: 3 },
   { label: "Fail the next renewal", step: 5 },
   { label: "Add 250 words", step: 8 },
 ];
@@ -15,6 +16,9 @@ const LATER = [
 export function JudgeTools() {
   const dialog = useRef<HTMLDialogElement>(null);
   const resetDemoData = useAppStore((s) => s.resetDemoData);
+  const demoOffline = useAppStore((s) => s.demoOffline);
+  const setDemoOffline = useAppStore((s) => s.setDemoOffline);
+  const online = useOnline();
 
   // the drawer is modal, so close it first: then the toast and its link can be reached
   const closeThen = (fn: () => void) => {
@@ -78,6 +82,26 @@ export function JudgeTools() {
                 </button>
               </li>
             ))}
+            <li>
+              <button
+                type="button"
+                aria-pressed={demoOffline}
+                onClick={() =>
+                  closeThen(() => {
+                    setDemoOffline(!demoOffline);
+                    if (demoOffline) notify.success("Back online", { description: "Anything saved offline retries now." });
+                    else notify.info("You're offline", { description: "Dictate on the Dictate page. It saves and retries when you're back." });
+                  })
+                }
+                className={cn(
+                  "flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-4 text-left text-sm font-medium",
+                  demoOffline ? "bg-[#f6e3c6] text-ink ring-1 ring-amber/40" : "border border-[var(--line-strong)] text-ink"
+                )}
+              >
+                {demoOffline ? "Go back online" : "Go offline"}
+                <span className="font-mono text-[11px] font-normal">{online ? "online" : "offline"}</span>
+              </button>
+            </li>
             <li>
               <button
                 type="button"

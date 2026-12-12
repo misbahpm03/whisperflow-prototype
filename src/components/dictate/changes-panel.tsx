@@ -1,0 +1,122 @@
+"use client";
+
+import { useId, useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { diffWords } from "@/lib/diff";
+import type { Guarded } from "@/lib/guard";
+import { cn } from "@/lib/utils";
+
+// OUT-03 "What AI changed": raw and cleaned side by side with a live word diff, a Raw / Cleaned toggle,
+// and an editable text to re-insert. Used on Dictate and in History.
+
+const key = (w: string) => w.toLowerCase().replace(/^[^\w$]+|[^\w%]+$/g, "");
+
+export function ChangesPanel({
+  id,
+  raw,
+  final,
+  guarded,
+  onReinsert,
+  reinsertLabel = "Re-insert",
+}: {
+  id?: string;
+  raw: string;
+  final: string;
+  guarded: Guarded[];
+  onReinsert: (text: string) => void;
+  reinsertLabel?: string;
+}) {
+  const [use, setUse] = useState<"raw" | "clean">("clean");
+  const [text, setText] = useState(final);
+  const edit = useId();
+  const diff = useMemo(() => diffWords(raw, final), [raw, final]);
+  const guardKeys = useMemo(() => new Set(guarded.flatMap((g) => g.text.split(/\s+/).map(key))), [guarded]);
+
+  const pick = (v: "raw" | "clean") => {
+    setUse(v);
+    setText(v === "raw" ? raw : final);
+  };
+  const guardClass = (w: string) => guardKeys.has(key(w)) && "underline decoration-success decoration-dotted decoration-2 underline-offset-4";
+
+  return (
+    <div id={id} className="border-t border-line px-6 py-5">
+      <p className="text-sm text-muted-foreground">
+        {diff.removed} removed, {diff.changed} changed, {diff.added} added. Guarded words are underlined in green.
+      </p>
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <div>
+          <h3 className="wf-eyebrow text-[11px] text-muted-foreground">What you said</h3>
+          <p className="mt-2 rounded-xl bg-sky p-4 font-mono text-[14px] leading-7 text-ink">
+            {raw ? (
+              diff.raw.map((w, i) => (
+                <span key={i}>
+                  <span
+                    className={cn(
+                      w.status === "removed" && "rounded-sm bg-amber/15 line-through decoration-amber decoration-2",
+                      w.status === "changed" && "rounded-sm bg-amber-soft",
+                      guardClass(w.text)
+                    )}
+                  >
+                    {w.text}
+                  </span>{" "}
+                </span>
+              ))
+            ) : (
+              <span className="text-muted-foreground">Nothing was said.</span>
+            )}
+          </p>
+        </div>
+        <div>
+          <h3 className="wf-eyebrow text-[11px] text-muted-foreground">Cleaned</h3>
+          <p className="mt-2 rounded-xl bg-sky p-4 text-[15px] leading-7 text-ink">
+            {diff.clean.map((w, i) => (
+              <span key={i}>
+                <span className={cn((w.status === "changed" || w.status === "added") && "rounded-sm bg-amber-soft", guardClass(w.text))}>
+                  {w.text}
+                </span>{" "}
+              </span>
+            ))}
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        <span className="text-sm font-medium text-ink" id={`${edit}-use`}>
+          Use
+        </span>
+        <div role="group" aria-labelledby={`${edit}-use`} className="inline-flex rounded-full bg-[#dde8f3] p-1">
+          {(["raw", "clean"] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={use === v}
+              onClick={() => pick(v)}
+              className={cn(
+                "min-h-11 rounded-full px-5 text-sm font-medium transition-colors duration-150",
+                use === v ? "bg-ink text-sky" : "text-muted-foreground hover:text-ink"
+              )}
+            >
+              {v === "raw" ? "Raw" : "Cleaned"}
+            </button>
+          ))}
+        </div>
+      </div>
+      <label htmlFor={edit} className="mt-4 block text-sm font-medium text-ink">
+        Edit before you insert
+      </label>
+      <textarea
+        id={edit}
+        rows={4}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        className={cn(
+          "mt-1.5 w-full rounded-xl border border-[var(--line-strong)] bg-[#fbfdff] px-4 py-3 text-ink",
+          use === "raw" ? "font-mono text-[14px]" : "text-base"
+        )}
+      />
+      <Button type="button" size="lg" className="mt-3" onClick={() => onReinsert(text)} disabled={!text.trim()}>
+        {reinsertLabel}
+      </Button>
+    </div>
+  );
+}

@@ -10,7 +10,7 @@ The scope numbers the stretch batches 9 to 19. This list numbers them 11 to 21, 
 |---|---|---|---|
 | 1 | Login and app shell | PLT-01, ONB-01, NOT-01, SUP-01, ACC-01 | Done |
 | 2 | Dictation, Faithful diff and edit | CAP-01, CAP-02†, CAP-03, CAP-04, CAP-09, CAP-12, CAP-14, INS-01, INS-03, INS-04, OUT-01, OUT-02, OUT-03, OUT-04, SUP-03† | Done (13 of 15; CAP-02 and SUP-03 come in step 9) |
-| 3 | History and recovery | HIS-01, HIS-02, HIS-03, HIS-04†, HIS-06, CAP-07, PLT-04 | Not started |
+| 3 | History and recovery | HIS-01, HIS-02, HIS-03, HIS-04†, HIS-06, CAP-07, PLT-04 | Done (6 of 7; HIS-04 comes in step 9) |
 | 4 | Prompt Mode | CMD-01, CMD-02, CMD-03, OUT-07, PRV-06 | Not started |
 | 5 | Billing with mock transactions | BIL-01, BIL-02, BIL-03, BIL-04†, BIL-05, BIL-06, BIL-08, BIL-10† | Not started |
 | 6 | Settings | SET-01, SET-02, SET-03, SET-04†, DIC-01, DIC-03†, PRV-01, PRV-03, PRV-04 | Not started |
@@ -57,3 +57,16 @@ Done: CAP-01, CAP-03, CAP-04, CAP-09, CAP-12, CAP-14, INS-01, INS-03, INS-04, OU
 - Transcribe a file: MP3, M4A, WAV map to one canned transcript; other types and files over 30 minutes show an error with a help link.
 - Store: clean-up level, hotkeys (Alt+Space, Alt+Shift+V), pill position and history per account.
 - `npm run check:logic` runs the guard, silence and diff checks against every clip.
+
+### Step 3: History and recovery (done)
+
+Done: HIS-01, HIS-02, HIS-03, HIS-06, CAP-07, PLT-04. Left for step 9: HIS-04 (re-run an entry as raw, clean or prompt).
+
+- Seed (`src/lib/mock/history.ts`): 25 entries per account over two weeks, in all four mock apps and "In this page". One "needs retry", one "not inserted", two mention an invoice. Reset demo data restores it.
+- `/history`: newest first, grouped by day (Today, Yesterday, then dates). Each row shows app, time, words, mode, level and status, the text, and "What AI changed" (the same panel as Dictate, now `src/components/dictate/changes-panel.tsx`). A banner counts entries that didn't reach an app and filters to them. 50 entries at a time with "Show more".
+- Search (`src/lib/history-search.ts`): every word must appear in the cleaned or raw text, plus an app filter and a date filter. Matches are highlighted; a result count and a "No matches" state.
+- Copy (clipboard) and Insert into the Dictate field that last had the cursor. The Dictate fields and cursor now live in the store. With no field in focus, the step 2 message shows.
+- Delete one, several (checkboxes) or all (a confirm dialog). Every delete offers Undo for 5 seconds.
+- Offline (`src/lib/online.ts`): navigator.onLine and its events plus the Judge tools "Go offline" switch. A banner in the app shell; dictating saves as "Offline, will retry".
+- Retry (`src/components/app/retry-queue.tsx`): back online, queued entries show Retrying and try again after 1 s, 2 s, 4 s; the first try after a reconnect fails, so the backoff shows. A success becomes "Inserted to History" and never goes into the open app. The seeded "needs retry" entry has a Retry button.
+- Status changes are read out through an aria-live region. Row actions are named with the entry's time.
