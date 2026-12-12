@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { notify } from "@/lib/notify";
-import { isOnlineNow, useOnline } from "@/lib/online";
+import { isOnlineNow, speechOutageNow, useOnline, useSpeechOutage } from "@/lib/online";
 import { useAppStore } from "@/lib/store";
 
 // CAP-07: entries saved while offline retry in the background once the app is back online, waiting 1 s, 2 s,
@@ -13,7 +13,10 @@ const BACKOFF_MS = [1000, 2000, 4000];
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function RetryQueue() {
-  const online = useOnline();
+  // SUP-04: a speech provider outage holds the queue the same way being offline does
+  const browserOnline = useOnline();
+  const outage = useSpeechOutage();
+  const online = browserOnline && !outage;
   const running = useRef(false);
 
   // an entry left "retrying" by a reload goes back in the queue
@@ -26,8 +29,10 @@ export function RetryQueue() {
     if (!online || running.current) return;
     const store = useAppStore.getState();
     const email = store.session;
-    const queued = (email ? store.accounts[email]?.history ?? [] : []).filter((h) => h.status === "offline").map((h) => h.id);
+    const waiting = (email ? store.accounts[email]?.history ?? [] : []).filter((h) => h.status === "offline" || h.status === "will retry");
+    const queued = waiting.map((h) => h.id);
     if (!queued.length) return;
+    const before = new Map(waiting.map((h) => [h.id, h.status]));
 
     running.current = true;
     const set = (status: "retrying" | "offline" | "retried") =>
@@ -37,16 +42,16 @@ export function RetryQueue() {
       for (let attempt = 0; attempt < BACKOFF_MS.length; attempt++) {
         await wait(BACKOFF_MS[attempt]);
         if (useAppStore.getState().session !== email) return; // signed out meanwhile: leave the queue as it is
-        if (!isOnlineNow()) break;
+        if (!isOnlineNow() || speechOutageNow()) break;
         if (attempt === 0) continue; // the first try after a reconnect fails: try again after the next wait
         set("retried");
-        notify.success(queued.length === 1 ? "Your offline dictation is in History" : `${queued.length} offline dictations are in History`, {
+        notify.success(queued.length === 1 ? "Your saved dictation is in History" : `${queued.length} saved dictations are in History`, {
           description: "It went to History, not into the app you have open now.",
         });
         running.current = false;
         return;
       }
-      set("offline");
+      queued.forEach((id) => useAppStore.getState().updateHistory(id, { status: before.get(id) }));
       running.current = false;
     })();
   }, [online]);

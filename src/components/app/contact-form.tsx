@@ -7,7 +7,8 @@ import { now } from "@/lib/clock";
 import { notify } from "@/lib/notify";
 import { useAccount, useAppStore } from "@/lib/store";
 
-const APP_VERSION = "0.1.0 (prototype)";
+import { APP_VERSION } from "@/lib/diagnostics";
+import { bundleFor } from "@/components/app/diagnostics";
 
 function browserName(ua: string) {
   if (/Edg\//.test(ua)) return "Edge";
@@ -24,6 +25,7 @@ export function ContactForm() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [browser, setBrowser] = useState("this browser");
+  const [withDiag, setWithDiag] = useState(false);
   const ids = { msg: useId(), err: useId(), att: useId() };
 
   useEffect(() => setBrowser(browserName(navigator.userAgent)), []);
@@ -34,7 +36,15 @@ export function ContactForm() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!message.trim()) return setError("Write a message first.");
-    addContactMessage({ message: message.trim(), plan: planName(account.billing, now()) === "Free" ? "free" : "pro", browser, appVersion: APP_VERSION });
+    addContactMessage({
+      message: message.trim(),
+      plan: planName(account.billing, now()) === "Free" ? "free" : "pro",
+      browser,
+      appVersion: APP_VERSION,
+      // SUP-02: the same bundle as Send diagnostics, never with content
+      diagnostics: withDiag ? bundleFor(account, false) : undefined,
+    });
+    setWithDiag(false);
     setMessage("");
     setError("");
     notify.success("Message sent", { description: "In this prototype it is saved in your browser. Nothing leaves your device." });
@@ -68,6 +78,10 @@ export function ContactForm() {
           <li>App version: {APP_VERSION}</li>
           <li className="font-medium">No dictated text and no audio.</li>
         </ul>
+        <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-3">
+          <input type="checkbox" checked={withDiag} onChange={(e) => setWithDiag(e.target.checked)} className="size-4 accent-[var(--wf-amber)]" />
+          Include diagnostics (settings and the last 20 events, no text)
+        </label>
       </div>
 
       <div className="flex flex-wrap items-center gap-4">

@@ -22,3 +22,7 @@ export function useOnline() {
 
 /** The same answer outside React (timers, handlers). */
 export const isOnlineNow = () => navigator.onLine && !useAppStore.getState().demoOffline;
+
+/** SUP-04: the speech provider is down (Judge tools or /status) */
+export const useSpeechOutage = () => useAppStore((s) => s.speechOutage);
+export const speechOutageNow = () => useAppStore.getState().speechOutage;

@@ -170,6 +170,16 @@ export default function Home() {
                 </li>
               ))}
               <li>
+                <Link href="/changelog" className="m-link hover:text-ink">
+                  Changelog
+                </Link>
+              </li>
+              <li>
+                <Link href="/status" className="m-link hover:text-ink">
+                  Status
+                </Link>
+              </li>
+              <li>
                 <Link href="/login" className="m-link hover:text-ink">
                   Sign in
                 </Link>

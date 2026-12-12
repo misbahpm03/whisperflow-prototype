@@ -26,7 +26,7 @@ The scope numbers the stretch batches 9 to 19. This list numbers them 11 to 21, 
 | 16 | Stretch F: Plan changes | BIL-07, BIL-11, BIL-12, LIM-06 | Done |
 | 17 | Stretch J: Admin extras | ADM-03, ADM-05 | Done |
 | 18 | Stretch I: Accessibility extras | ACC-02, ACC-03 | Done |
-| 19 | Stretch E: Support and status | SUP-02, SUP-04 | Not started |
+| 19 | Stretch E: Support and status | SUP-02, SUP-04 | Done |
 | 20 | Stretch G: Notifications | NOT-02, NOT-03, NOT-04 | Not started |
 | 21 | Placeholder batch K: Platform pages | PLT-02, PLT-07, PLT-08, PLT-09 (placeholder pages, not counted as working) | Not started |
 | 22 | Final pass | All flows: keyboard pass, contrast, reduced motion, every Judge tools button, numbers check against the scope | Not started |
@@ -248,3 +248,13 @@ Done: ACC-02, ACC-03.
 - Display options (ACC-02), Settings, Accessibility tab: Larger overlay (about 1.5 times, bigger text, a 3px high-contrast outline, drag position kept inside the window), Reduce motion (on top of the system setting: a flag on <html> read by the global CSS, the useReducedMotion hook and Framer's MotionConfig, so the pill, level bars, typing, the drawer and onboarding all stop moving), and Show text status next to the pill.
 - Voice stop and correct (ACC-03), `src/lib/voice-commands.ts`: "scratch that" as its own sentence removes the sentence before it, before the guard, which treats it as intended; the result and the diff say "Scratched". In hands-free, a clip ending with "stop" as its own clause ends hands-free at the end of the clip, the word isn't inserted, and the pill says "Stopped by voice". "Don't stop the build" stays as words and doesn't end it.
 - Accessibility check: axe-core (run from a scratch folder, not added to the project) on /login, /welcome, /dictate (with a result and the diff), /history, every Settings tab, /billing (and its cancel dialog), /team, /help, the portal, the Privacy center, /integrations, /console and the Judge tools drawer found 0 violations at any impact. A keyboard sweep of the eight main pages found every stop with a visible focus ring and no traps. Fixed while testing: the onboarding mic meter used Framer's hook directly, so it ignored the app's Reduce motion switch.
+
+### Step 19: Stretch E, support and status (done)
+
+Done: SUP-02, SUP-04.
+
+- Send diagnostics (SUP-02), `src/lib/diagnostics.ts`: a "Send diagnostics" card on /help. Preview shows the exact bundle as formatted JSON in a labelled block, built live from the store: app version, browser and OS, plan, settings (hotkeys, levels, rules, toggles, with team policies applied), the last 20 events (type, time, status, error code), counts and online state. A sanitizer drops any content-carrying key and any email address; a dev-only check logs an error if history text or dictionary terms appear, and `npm run check:logic` checks the same on the seed. An unticked "Attach the last dictation (text only)" adds that one entry. Send saves it with a reference like DX-4821. The contact form has "Include diagnostics" with the same bundle.
+- Changelog (SUP-04): public /changelog with 5 entries from `src/lib/mock/changelog.ts`.
+- Status page (SUP-04): public /status with Sign-in, Speech recognition, Clean-up, Billing and Website, each with its state in words and a 30-day bar (one past incident 12 days ago, with its note), from `src/lib/mock/status.ts`, plus a demo outage control. Both pages are linked from the landing page footer and from /help.
+- Outage banner (SUP-04): Judge tools "Speech provider outage" (also on /status). /status shows Speech recognition as Outage with an incident note; the app shell shows "Our speech provider is down. Your audio is kept on this device and will be sent when it's back."; dictations are saved as "Will retry" and not inserted; ending the outage retries them into History with the step 3 backoff. Offline wins: only one banner at a time.
+- The landing page footer gained the two links; the design gate passes again (the heading waiver was retargeted to the same group of headings, now reported under h2#prompt-title).

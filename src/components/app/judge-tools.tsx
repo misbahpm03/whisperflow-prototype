@@ -18,6 +18,8 @@ export function JudgeTools() {
   const resetDemoData = useAppStore((s) => s.resetDemoData);
   const demoOffline = useAppStore((s) => s.demoOffline);
   const setDemoOffline = useAppStore((s) => s.setDemoOffline);
+  const speechOutage = useAppStore((s) => s.speechOutage);
+  const setSpeechOutage = useAppStore((s) => s.setSpeechOutage);
   const online = useOnline();
   const router = useRouter();
   const clockDays = useAppStore((s) => s.clockOffsetDays);
@@ -189,6 +191,27 @@ export function JudgeTools() {
               >
                 {demoOffline ? "Go back online" : "Go offline"}
                 <span className="font-mono text-[11px] font-normal">{online ? "online" : "offline"}</span>
+              </button>
+            </li>
+            <li>
+              {/* SUP-04 */}
+              <button
+                type="button"
+                aria-pressed={speechOutage}
+                onClick={() =>
+                  closeThen(() => {
+                    setSpeechOutage(!speechOutage);
+                    if (speechOutage) notify.success("Speech provider is back", { description: "Saved dictations retry now and go to History." });
+                    else notify.info("Speech provider outage", { description: "Dictations are kept on this device and retried when it's back." });
+                  })
+                }
+                className={cn(
+                  "flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-4 text-left text-sm font-medium",
+                  speechOutage ? "bg-[#f6e3c6] text-ink ring-1 ring-amber/40" : "border border-[var(--line-strong)] text-ink"
+                )}
+              >
+                {speechOutage ? "End the speech provider outage" : "Speech provider outage"}
+                <span className="font-mono text-[11px] font-normal">{speechOutage ? "down" : "up"}</span>
               </button>
             </li>
             <li>

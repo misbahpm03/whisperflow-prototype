@@ -1,7 +1,7 @@
 [
   {
     "check": "copy-headings",
-    "target": "h2#hold-title",
+    "target": "h2#prompt-title",
     "reason": "the client approved these section headings and asked that the copy not be rewritten"
   },
   {

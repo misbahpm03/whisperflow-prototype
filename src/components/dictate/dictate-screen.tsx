@@ -13,7 +13,7 @@ import { COMMAND_CLIPS, CLIPS, FILE_CLIP, FILE_MAX_SECONDS, FILE_TYPES, findClip
 import { PROMPT_TARGETS } from "@/lib/mock/targets";
 import { KNOWN_IDENTIFIERS, OPEN_FILE, SELECTION, WORKSPACE_FILES } from "@/lib/mock/workspace";
 import { notify } from "@/lib/notify";
-import { isOnlineNow } from "@/lib/online";
+import { isOnlineNow, speechOutageNow } from "@/lib/online";
 import { buildPrompt } from "@/lib/prompt";
 import { isSilent } from "@/lib/silence";
 import { LISTEN_APPS, MICS } from "@/lib/mock/settings";
@@ -266,10 +266,12 @@ export function DictateScreen() {
       }
       // PLT-04: offline, the dictation is kept and retried later; it never lands in the app
       const offline = mode === "dictation" && !isOnlineNow();
-      const passwordBlock = mode === "dictation" && !offline && app === "email" && live.current.passwordActive;
-      const target = mode === "dictation" && !offline ? insertAtCursor(r.final, wantSend ? () => sendField(app) : undefined) : null;
+      // SUP-04: online but the speech provider is down: keep it on this device and retry later
+      const outage = mode === "dictation" && !offline && speechOutageNow();
+      const passwordBlock = mode === "dictation" && !offline && !outage && app === "email" && live.current.passwordActive;
+      const target = mode === "dictation" && !offline && !outage ? insertAtCursor(r.final, wantSend ? () => sendField(app) : undefined) : null;
       const typed = !!target && typedRef.current;
-      const status = offline ? "offline" : target ? "inserted" : "not inserted";
+      const status = offline ? "offline" : outage ? "will retry" : target ? "inserted" : "not inserted";
       const entryId = addHistory({
         app: mode === "file" ? "file" : app,
         mode,
@@ -317,6 +319,10 @@ export function DictateScreen() {
         setDoneText("Not inserted");
         show("done", "Failed: WhisperFlow never types into password fields. Saved to History.", 2600, true);
         notify.error("WhisperFlow never types into password fields", "password-fields", { description: "Your text is saved in History, not inserted." });
+      } else if (outage) {
+        setDoneText("Will retry");
+        show("done", "Our speech provider is down. Saved on this device, will retry.", 2600);
+        notify.info("Saved, will retry", { description: "Our speech provider is down. Your dictation goes to History when it's back." });
       } else if (offline) {
         setDoneText("Saved offline");
         show("done", "Offline, will retry. Your dictation is saved.", 2600);

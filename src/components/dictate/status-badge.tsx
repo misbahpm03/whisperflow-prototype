@@ -7,6 +7,7 @@ export const STATUS_LABEL: Record<HistoryStatus, string> = {
   "needs retry": "Needs retry",
   retrying: "Retrying",
   offline: "Offline, will retry",
+  "will retry": "Will retry",
   retried: "Inserted to History",
 };
 

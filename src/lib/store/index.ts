@@ -19,7 +19,18 @@ import { emptyFields, type AppId } from "@/lib/mock/targets";
 
 // One store, saved per account under "wf:v1:<email>" plus "wf:v1:session". Later steps add fields to AccountState.
 
-export type ContactMessage = { id: string; at: string; message: string; plan: Plan; browser: string; appVersion: string };
+export type ContactMessage = {
+  id: string;
+  at: string;
+  message: string;
+  plan: Plan;
+  browser: string;
+  appVersion: string;
+  /** SUP-02: the same diagnostics bundle, when the box is ticked */
+  diagnostics?: Record<string, unknown>;
+};
+/** SUP-02: a sent diagnostics bundle and its reference */
+export type DiagnosticsSent = { ref: string; at: string; attached: boolean; bundle: Record<string, unknown> };
 
 export type CheckoutFor = PlanId | "card" | "team_billing";
 
@@ -70,7 +81,8 @@ export type { AppRule };
 /** SET-04: a rule per target app */
 export const DEFAULT_RULE: AppRule = { mode: "dictation", level: "default", off: false, tone: "off" };
 
-export type HistoryStatus = "inserted" | "not inserted" | "needs retry" | "retrying" | "offline" | "retried";
+/** "will retry": kept on this device during a speech provider outage (SUP-04), retried like "offline" */
+export type HistoryStatus = "inserted" | "not inserted" | "needs retry" | "retrying" | "offline" | "will retry" | "retried";
 
 /** The Dictate panel's fields and simulated cursor, kept so History can insert into them (HIS-03). */
 export type DictateState = { fields: Record<AppId, string>; cursor: Record<AppId, boolean>; lastCursor: AppId | null };
@@ -137,6 +149,8 @@ export type AccountState = {
   devices: Device[];
   /** LIM-06: Judge tools "Simulate extreme use" shows a calm notice; nothing is ever blocked */
   fairUseNotice: boolean;
+  /** SUP-02 */
+  diagnosticsSent: DiagnosticsSent[];
   /** DIC-02: "old to new" pairs the user said No to, so they aren't offered again */
   learnDismissed: string[];
   /** step 14: the mock team chat and issue tracker */
@@ -159,6 +173,9 @@ type Persisted = { session: string | null; accounts: Record<string, AccountState
 type Store = Persisted & {
   /** the Judge tools "Go offline" switch (not saved: a reload is back online) */
   demoOffline: boolean;
+  /** SUP-04: Judge tools "Speech provider outage" (not saved: a reload ends it) */
+  speechOutage: boolean;
+  setSpeechOutage: (on: boolean) => void;
   /** a toast to show once the app shell is on screen (not saved), e.g. "You're set up" after onboarding */
   flash: string | null;
   setFlash: (t: string | null) => void;
@@ -250,6 +267,7 @@ export function seedAccount(email: string): AccountState {
     team: a.role === "owner" ? seedTeam(seededNow) : null,
     audioClearedAt: null,
     learnDismissed: [],
+    diagnosticsSent: [],
     fairUseNotice: false,
     devices: seedDevices(seededNow, a.plan === "pro" ? "Berlin" : "Dhaka"),
     // connected for pro@, not yet for demo@
@@ -329,6 +347,8 @@ export const useAppStore = create<Store>()(
       },
       signOut: () => set({ session: null }),
       demoOffline: false,
+      speechOutage: false,
+      setSpeechOutage: (on) => set({ speechOutage: on }),
       flash: null,
       setFlash: (t) => set({ flash: t }),
       setDemoOffline: (on) => set({ demoOffline: on }),

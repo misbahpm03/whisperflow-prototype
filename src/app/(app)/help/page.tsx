@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContactForm } from "@/components/app/contact-form";
+import { DiagnosticsCard } from "@/components/app/diagnostics";
 import { Card } from "@/components/ui/card";
 import { HELP_GUIDES } from "@/lib/mock/help";
 
@@ -49,6 +50,24 @@ export default function HelpPage() {
           <Card className="mt-3 px-5 py-5 sm:px-6">
             <ContactForm />
           </Card>
+
+          {/* SUP-02 */}
+          <div className="mt-8">
+            <DiagnosticsCard />
+          </div>
+
+          {/* SUP-04 */}
+          <p className="mt-8 text-sm text-ink">
+            Is something down? See the{" "}
+            <Link href="/status" className="m-link font-medium">
+              status page
+            </Link>
+            . What&apos;s new? Read the{" "}
+            <Link href="/changelog" className="m-link font-medium">
+              changelog
+            </Link>
+            .
+          </p>
         </section>
       </div>
     </div>

@@ -30,7 +30,7 @@ const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "nume
 /** A demo account, read live from the store, in the console's shape (no content). */
 function fromAccount(a: AccountState, t: Date): ConsoleUser & { live: true } {
   const errors = [
-    ...a.history.filter((h) => h.status === "needs retry" || h.status === "offline").map((h) => ({ code: "INS-RETRY", at: h.at })),
+    ...a.history.filter((h) => h.status === "needs retry" || h.status === "offline" || h.status === "will retry").map((h) => ({ code: "INS-RETRY", at: h.at })),
     ...a.history.filter((h) => h.status === "not inserted").map((h) => ({ code: "INS-NO-FIELD", at: h.at })),
     ...a.billing.payments.filter((p) => p.status === "failed").map((p) => ({ code: "BIL-RENEWAL-FAILED", at: p.at })),
   ].sort((x, y) => y.at.localeCompare(x.at));

@@ -37,6 +37,7 @@ import { crossGuard, detectLanguage } from "../src/lib/language.ts";
 import { priceFor } from "../src/lib/mock/regional.ts";
 import { effectiveSettings, withinRetention } from "../src/lib/policy.ts";
 import { applyScratch, voiceStop } from "../src/lib/voice-commands.ts";
+import { buildBundle, leaks, sanitize, reference } from "../src/lib/diagnostics.ts";
 import { comboFromEvent, hotkeyProblem, matchesHotkey } from "../src/lib/hotkeys.ts";
 
 const clip = (id) => CLIPS.find((c) => c.id === id);
@@ -585,6 +586,34 @@ assert.equal(matchesHotkey({ code: "KeyD", altKey: false, shiftKey: true, ctrlKe
     assert.equal(applyScratch(c.standard).scratched.length, 0, `${c.id} has no scratch`);
     assert.equal(voiceStop(c.standard).stopped, false, `${c.id} has no voice stop`);
   }
+}
+
+// diagnostics (SUP-02)
+{
+  const hist = seedHistory(new Date(2026, 11, 12, 12));
+  const input = {
+    userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0 Safari/537.36",
+    plan: "Free",
+    settings: { cleanupLevel: "standard", hotkeys: { record: "Alt+Space" }, owner: "demo@whisperflow.app", note: "secret" },
+    history: hist,
+    dictionaryCount: 10,
+    online: true,
+    speechOutage: false,
+    attach: false,
+  };
+  const b = buildBundle(input);
+  const texts = [...hist.map((h) => h.final), ...hist.map((h) => h.raw), ...SEED_TERMS.map((t) => t.term).filter((t) => t.length > 5)];
+  assert.deepEqual(leaks(b, texts), [], "no dictated text, history text or dictionary terms");
+  assert.ok(!JSON.stringify(b).includes("@"), "no email address");
+  assert.equal(b.events.length, 20);
+  assert.equal(b.os, "macOS");
+  assert.equal(b.browser, "Chrome");
+  assert.equal(b.counts.historyEntries, hist.length);
+  assert.ok(b.events.some((e) => e.error === "INS-RETRY"));
+  const withLast = buildBundle({ ...input, attach: true });
+  assert.deepEqual(leaks(withLast, hist.map((h) => h.final)), [hist[0].final], "ticking the box adds exactly the last dictation");
+  assert.deepEqual(sanitize({ a: { email: "x@y.z", text: "hi", ok: 1 }, list: ["me@x.io", "fine"] }), { a: { ok: 1 }, list: ["[removed]", "fine"] });
+  assert.match(reference(0.5), /^DX-\d{4}$/);
 }
 
 console.log("check-logic: all passed");
