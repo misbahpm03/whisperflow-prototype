@@ -5,7 +5,7 @@ export type AppId = "chat" | "email" | "code" | "ai" | "page";
 export const TARGETS: { id: AppId; label: string; field: string; placeholder: string }[] = [
   { id: "chat", label: "Chat", field: "message box", placeholder: "Message #team" },
   { id: "email", label: "Email", field: "email body", placeholder: "Write your email" },
-  { id: "code", label: "Code editor", field: "commit message", placeholder: "Commit message" },
+  { id: "code", label: "Code editor", field: "agent chat box", placeholder: "Ask the agent" },
   { id: "ai", label: "AI chat", field: "prompt box", placeholder: "Ask anything" },
   { id: "page", label: "In this page", field: "dictation box", placeholder: "Your words land here" },
 ];
@@ -14,3 +14,6 @@ export const TARGETS: { id: AppId; label: string; field: string; placeholder: st
 export const targetLabel = (id: string) => (id === "file" ? "File upload" : (TARGETS.find((t) => t.id === id)?.label ?? id));
 
 export const emptyFields = (): Record<AppId, string> => ({ chat: "", email: "", code: "", ai: "", page: "" });
+
+/** Prompt Mode works where an AI agent reads the text (CMD-01). */
+export const PROMPT_TARGETS: AppId[] = ["code", "ai"];

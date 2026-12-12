@@ -261,7 +261,7 @@ export function HistoryScreen() {
                               <span aria-hidden>·</span>
                               <span>{h.words} words</span>
                               <span aria-hidden>·</span>
-                              <span>{h.mode === "file" ? "File" : "Dictation"}</span>
+                              <span>{h.mode === "file" ? "File" : h.mode === "prompt" ? "Prompt" : "Dictation"}</span>
                               <span aria-hidden>·</span>
                               <span>clean-up {LEVEL_LABEL[h.level]}</span>
                               <span className="ml-auto">

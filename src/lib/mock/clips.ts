@@ -87,3 +87,56 @@ export const FILE_CLIP: Clip = {
 
 export const FILE_TYPES = [".mp3", ".m4a", ".wav"];
 export const FILE_MAX_SECONDS = 30 * 60;
+
+// Prompt Mode (CMD-01, build step 4): three rambling clips and the structured prompt the model returned.
+// The canned prompts hold only what the speaker said, still in spoken form ("the auth service file",
+// "camel case get user"): file tagging (CMD-03) and code terms (OUT-07) turn those into code.
+// Each section lists the phrases of the ramble it came from, for "What AI changed".
+
+export type PromptSectionKey = "goal" | "context" | "constraints" | "steps";
+export type PromptClip = {
+  id: string;
+  label: string;
+  durationMs: number;
+  raw: string;
+  sections: { key: PromptSectionKey; lines: string[]; sources: string[] }[];
+};
+
+export const PROMPT_CLIPS: PromptClip[] = [
+  {
+    // the landing page's Prompt Mode example
+    id: "token-refresh",
+    label: "Token refresh bug",
+    durationMs: 9800,
+    raw: "okay so, um, in the auth service file the token refresh is broken, it logs people out after like five minutes, uh, don't touch the session table, and add a test for it, yeah.",
+    sections: [
+      { key: "goal", lines: ["Fix the token refresh that logs people out after five minutes."], sources: ["token refresh is broken", "logs people out after like five minutes"] },
+      { key: "context", lines: ["the auth service file"], sources: ["in the auth service file"] },
+      { key: "constraints", lines: ["Don't change the session table."], sources: ["don't touch the session table"] },
+      { key: "steps", lines: ["Fix the token refresh in the auth service file.", "Add a test for it."], sources: ["token refresh is broken", "add a test for it"] },
+    ],
+  },
+  {
+    // "the auth service" matches src/auth/auth.service.ts and src/legacy/auth-service.ts
+    id: "stale-token",
+    label: "Two files match",
+    durationMs: 8600,
+    raw: "um, the auth service keeps returning a stale token, uh, can you check why, don't change the public API, and keep the snake case user id field",
+    sections: [
+      { key: "goal", lines: ["Find out why the auth service returns a stale token."], sources: ["the auth service keeps returning a stale token", "can you check why"] },
+      { key: "context", lines: ["the auth service"], sources: ["the auth service"] },
+      { key: "constraints", lines: ["Don't change the public API.", "Keep the snake case user id field."], sources: ["don't change the public API", "keep the snake case user id field"] },
+      { key: "steps", lines: ["Check why the auth service returns a stale token."], sources: ["can you check why"] },
+    ],
+  },
+  {
+    // a short ask stays short: no invented requirements
+    id: "rename",
+    label: "Short rename",
+    durationMs: 3400,
+    raw: "uh, rename camel case get user to camel case fetch user in user service dot ts",
+    sections: [{ key: "goal", lines: ["Rename camel case get user to camel case fetch user in user service dot ts."], sources: ["rename camel case get user to camel case fetch user in user service dot ts"] }],
+  },
+];
+
+export const findPromptClip = (id: string) => PROMPT_CLIPS.find((c) => c.id === id);

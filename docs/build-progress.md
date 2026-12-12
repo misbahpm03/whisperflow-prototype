@@ -11,7 +11,7 @@ The scope numbers the stretch batches 9 to 19. This list numbers them 11 to 21, 
 | 1 | Login and app shell | PLT-01, ONB-01, NOT-01, SUP-01, ACC-01 | Done |
 | 2 | Dictation, Faithful diff and edit | CAP-01, CAP-02†, CAP-03, CAP-04, CAP-09, CAP-12, CAP-14, INS-01, INS-03, INS-04, OUT-01, OUT-02, OUT-03, OUT-04, SUP-03† | Done (13 of 15; CAP-02 and SUP-03 come in step 9) |
 | 3 | History and recovery | HIS-01, HIS-02, HIS-03, HIS-04†, HIS-06, CAP-07, PLT-04 | Done (6 of 7; HIS-04 comes in step 9) |
-| 4 | Prompt Mode | CMD-01, CMD-02, CMD-03, OUT-07, PRV-06 | Not started |
+| 4 | Prompt Mode | CMD-01, CMD-02, CMD-03, OUT-07, PRV-06 | Done |
 | 5 | Billing with mock transactions | BIL-01, BIL-02, BIL-03, BIL-04†, BIL-05, BIL-06, BIL-08, BIL-10† | Not started |
 | 6 | Settings | SET-01, SET-02, SET-03, SET-04†, DIC-01, DIC-03†, PRV-01, PRV-03, PRV-04 | Not started |
 | 7 | Onboarding | ONB-02, ONB-03, ONB-04, ONB-05, ONB-06† | Not started |
@@ -70,3 +70,18 @@ Done: HIS-01, HIS-02, HIS-03, HIS-06, CAP-07, PLT-04. Left for step 9: HIS-04 (r
 - Offline (`src/lib/online.ts`): navigator.onLine and its events plus the Judge tools "Go offline" switch. A banner in the app shell; dictating saves as "Offline, will retry".
 - Retry (`src/components/app/retry-queue.tsx`): back online, queued entries show Retrying and try again after 1 s, 2 s, 4 s; the first try after a reconnect fails, so the backoff shows. A success becomes "Inserted to History" and never goes into the open app. The seeded "needs retry" entry has a Retry button.
 - Status changes are read out through an aria-live region. Row actions are named with the entry's time.
+
+### Step 4: Prompt Mode (done)
+
+Done: CMD-01, CMD-02, CMD-03, OUT-07, PRV-06.
+
+- Workspace (`src/lib/mock/workspace.ts`): 15 files, including `src/auth/auth.service.ts` and `src/legacy/auth-service.ts`. The open file is `auth.service.ts` with lines 40 to 44 (`refreshToken`) selected.
+- Three prompt clips in `src/lib/mock/clips.ts`: the landing page's token-refresh ramble, one where "the auth service" matches two files, and a short rename that stays one line. The canned prompts hold only what was said, in spoken form.
+- Prompt Mode in Code editor and AI chat: hold Alt+P (saved with the other hotkeys) or "Hold for Prompt Mode". Elsewhere a hint offers to switch targets. The pill shows "Prompt" while recording. Reuses Esc cancel, the 0.3 s tap rule, the silence filter and history saving.
+- Consent once (PRV-06): a focus-trapped dialog lists what is sent and what never is, with Allow and Not now, saved per account. Not now still works, with no context. Help explains how to change the answer.
+- Context chip (CMD-02): "@auth.service.ts, lines 40 to 44" with a popover of the exact payload, read only while the hotkey is held.
+- File tagging (`src/lib/file-match.ts`): spoken file phrases match workspace names after normalising dots, dashes, camel case and spaces. One match becomes an @tag; with two, the open file wins and the other is one click away; with none, the words stay.
+- Code terms (`src/lib/code-terms.ts`): "camel case get user" to `getUser`, "snake case user id" to `user_id`, "dot ts" to `.ts`, and identifiers and file names in backticks. @tags stay as they are.
+- Prompt preview with Goal, Context, Constraints and Steps, Edit, Insert and Copy. Insert puts the prompt once into the editor's agent chat box or the AI chat box and saves History mode "prompt". "What AI changed" shows the ramble with each section's source words lit on hover or focus, and every file tag and code term it made.
+- The Code editor target's field is now its agent chat box (it was a commit message box), with the open file and its selection shown above.
+- `npm run check:logic` covers file tagging, code terms and the three prompts.

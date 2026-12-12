@@ -12,6 +12,19 @@ import { TARGETS, type AppId } from "@/lib/mock/targets";
 
 export { TARGETS, targetLabel, type AppId } from "@/lib/mock/targets";
 
+// the open file of the mock workspace (src/lib/mock/workspace.ts), lines 38 to 46
+const CODE = [
+  "import { issueToken, AuthError } from \"./token.util\";",
+  "",
+  "export async function refreshToken(session: Session) {",
+  "  const token = await issueToken(session.userId);",
+  "  if (!token) throw new AuthError(\"refresh_failed\");",
+  "  return { ...session, token };",
+  "}",
+  "",
+  "export function revoke(session: Session) {",
+];
+
 type Props = {
   app: AppId;
   onApp: (id: AppId) => void;
@@ -165,11 +178,21 @@ export function TargetPanel({ app, onApp, fields, cursor, onCursor, onCopyPage, 
             </div>
           )}
           {app === "code" && (
-            <div className="space-y-4">
-              <pre className="overflow-x-auto rounded-lg bg-[#e9f0f8] p-3 font-mono text-[12px] leading-6">
-                {`export function calculateTotal(items: Item[], dryRun = false) {\n  const total = items.reduce((sum, i) => sum + i.price, 0);\n  return dryRun ? 0 : total;\n}`}
+            <div className="space-y-3">
+              <p className="font-mono text-[11px] text-muted-foreground">src / auth / auth.service.ts</p>
+              <pre className="overflow-x-auto rounded-lg bg-[#e9f0f8] py-2 font-mono text-[12px] leading-6">
+                {CODE.map((line, i) => {
+                  const n = 38 + i;
+                  const sel = n >= 40 && n <= 44;
+                  return (
+                    <div key={n} className={cn("flex gap-3 px-3", sel && "bg-amber-soft/45")}>
+                      <span className="w-5 shrink-0 text-right text-muted-foreground select-none">{n}</span>
+                      <span>{line || " "}</span>
+                    </div>
+                  );
+                })}
               </pre>
-              <p className="font-mono text-[11px] text-muted-foreground">billing.ts · 1 file changed</p>
+              <p className="font-mono text-[11px] text-muted-foreground">Lines 40 to 44 selected · Agent chat</p>
               {field("code")}
             </div>
           )}

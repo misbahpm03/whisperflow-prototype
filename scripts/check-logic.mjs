@@ -8,6 +8,11 @@ import { isSilent } from "../src/lib/silence.ts";
 import { diffWords } from "../src/lib/diff.ts";
 import { filterHistory, groupByDay, highlight } from "../src/lib/history-search.ts";
 import { seedHistory } from "../src/lib/mock/history.ts";
+import { PROMPT_CLIPS } from "../src/lib/mock/clips.ts";
+import { WORKSPACE_FILES, OPEN_FILE, SELECTION, KNOWN_IDENTIFIERS } from "../src/lib/mock/workspace.ts";
+import { tagFiles, fileWords } from "../src/lib/file-match.ts";
+import { codeTerms } from "../src/lib/code-terms.ts";
+import { buildPrompt } from "../src/lib/prompt.ts";
 
 const clip = (id) => CLIPS.find((c) => c.id === id);
 
@@ -61,5 +66,43 @@ assert.ok(filterHistory(seed, { ...all, app: "email" }, now).every((h) => h.app 
 const groups = groupByDay(seed, now);
 assert.deepEqual(groups.slice(0, 2).map((g) => g.label), ["Today", "Yesterday"]);
 assert.deepEqual(highlight("The invoice for November", "invoice").map((p) => p.hit), [false, true, false]);
+
+// file tagging (CMD-03)
+assert.deepEqual(fileWords("src/legacy/auth-service.ts"), ["auth", "service"]);
+assert.deepEqual(fileWords("src/x/authService.ts"), ["auth", "service"]);
+let ft = tagFiles("look in the auth service file", WORKSPACE_FILES, OPEN_FILE);
+assert.equal(ft.text, "look in @auth.service.ts");
+assert.equal(ft.tags[0].candidates.length, 2, "auth.service.ts and auth-service.ts both match");
+assert.equal(ft.tags[0].pickedOpen, true);
+ft = tagFiles("look in the auth service file", WORKSPACE_FILES, OPEN_FILE, { "the auth service file": "src/legacy/auth-service.ts" });
+assert.equal(ft.text, "look in @auth-service.ts", "a picked file wins over the open one");
+assert.equal(tagFiles("fix user service dot ts", WORKSPACE_FILES, OPEN_FILE).text, "fix @user.service.ts");
+assert.equal(tagFiles("check the auth service test", WORKSPACE_FILES, OPEN_FILE).text, "check @auth.service.test.ts", "longest match wins");
+assert.equal(tagFiles("the payments module", WORKSPACE_FILES, OPEN_FILE).text, "the payments module", "no match keeps the words");
+
+// code terms (OUT-07)
+assert.equal(codeTerms("rename camel case get user to camel case fetch user").text, "rename `getUser` to `fetchUser`");
+assert.equal(codeTerms("keep the snake case user id field").text, "keep the `user_id` field");
+assert.equal(codeTerms("see billing dot ts").text, "see `billing.ts`");
+assert.equal(codeTerms("Don't change the session table.", KNOWN_IDENTIFIERS).text, "Don't change the `session` table.");
+assert.equal(codeTerms("Fix it in @auth.service.ts.").text, "Fix it in @auth.service.ts.", "an @tag is not wrapped");
+assert.equal(codeTerms("Check why @auth-service.ts returns it.").text, "Check why @auth-service.ts returns it.", "a dashed @tag is not wrapped");
+
+// prompt builder (CMD-01, CMD-02): only what was said, plus context when allowed
+const ctx = { file: SELECTION.file, startLine: 40, endLine: 44, nearby: SELECTION.nearby };
+const opts = { files: WORKSPACE_FILES, openFile: OPEN_FILE, known: KNOWN_IDENTIFIERS };
+const p1 = buildPrompt(PROMPT_CLIPS[0], { ...opts, context: ctx });
+assert.equal(
+  p1.text,
+  "Goal: Fix the token refresh that logs people out after five minutes.\nContext: @auth.service.ts, lines 40 to 44 selected\nConstraints: Don't change the `session` table.\nSteps:\n1. Fix the token refresh in @auth.service.ts.\n2. Add a test for it."
+);
+assert.match(buildPrompt(PROMPT_CLIPS[0], { ...opts, context: null }).text, /Context: @auth\.service\.ts\n/, "without consent: the spoken file only");
+const p2 = buildPrompt(PROMPT_CLIPS[1], { ...opts, context: null });
+assert.equal(p2.tags[0].pickedOpen, true);
+assert.match(p2.text, /`user_id` field/);
+const p2b = buildPrompt(PROMPT_CLIPS[1], { ...opts, context: null, choices: { "the auth service": "src/legacy/auth-service.ts" } });
+assert.match(p2b.text, /^Goal: Find out why @auth-service\.ts returns a stale token\.$/m, "the other file, tagged cleanly");
+const p3 = buildPrompt(PROMPT_CLIPS[2], { ...opts, context: null });
+assert.equal(p3.text, "Goal: Rename `getUser` to `fetchUser` in @user.service.ts.", "the short ask stays one line");
 
 console.log("check-logic: all passed");

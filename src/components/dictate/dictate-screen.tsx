@@ -1,22 +1,31 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { ConsentDialog } from "@/components/dictate/consent-dialog";
 import { OverlayPill, type PillPhase } from "@/components/dictate/overlay-pill";
+import { PromptCard, type PromptResult } from "@/components/dictate/prompt-card";
 import { ResultCard, type Latest } from "@/components/dictate/result-card";
 import { TargetPanel, targetLabel, TARGETS, type AppId } from "@/components/dictate/target-panel";
 import { Card } from "@/components/ui/card";
 import { countWords, processClip, type Level } from "@/lib/dictation";
 import { matchesHotkey, releasesHotkey } from "@/lib/hotkeys";
-import { CLIPS, FILE_CLIP, FILE_MAX_SECONDS, FILE_TYPES, findClip, type Clip } from "@/lib/mock/clips";
+import { CLIPS, FILE_CLIP, FILE_MAX_SECONDS, FILE_TYPES, findClip, findPromptClip, PROMPT_CLIPS, type Clip, type PromptClip } from "@/lib/mock/clips";
+import { PROMPT_TARGETS } from "@/lib/mock/targets";
+import { KNOWN_IDENTIFIERS, OPEN_FILE, SELECTION, WORKSPACE_FILES } from "@/lib/mock/workspace";
 import { notify } from "@/lib/notify";
 import { isOnlineNow } from "@/lib/online";
+import { buildPrompt } from "@/lib/prompt";
+import { isSilent } from "@/lib/silence";
 import { useAccount, useAppStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 // Dictate (build step 2): CAP-01 hold to record, CAP-03 overlay, CAP-04 cancel, CAP-09 silence filter,
 // CAP-12 dictate in the page, CAP-14 transcribe a file, INS-01 insert once, INS-03 paste last,
 // INS-04 keep it when there is nowhere to paste, OUT-01/OUT-04 clean-up levels, OUT-02 meaning guard,
-// OUT-03 what AI changed.
+// OUT-03 what AI changed. Step 4 adds Prompt Mode: CMD-01, CMD-02, CMD-03, OUT-07, PRV-06.
+
+type Mode = "dictation" | "prompt";
+const EDITOR_CONTEXT = { file: SELECTION.file, startLine: SELECTION.startLine, endLine: SELECTION.endLine, nearby: SELECTION.nearby };
 
 const MIN_HOLD_MS = 300;
 const PROCESS_MS = 800;
@@ -43,6 +52,8 @@ export function DictateScreen() {
   const updateHistory = useAppStore((s) => s.updateHistory);
   const setDictate = useAppStore((s) => s.setDictate);
   const insertText = useAppStore((s) => s.insertText);
+  const setPromptConsent = useAppStore((s) => s.setPromptConsent);
+  const consent = account?.settings.promptConsent ?? "unset";
   const level = account?.settings.cleanupLevel ?? "standard";
   const hotkeys = account!.settings.hotkeys;
 
@@ -60,14 +71,21 @@ export function DictateScreen() {
   const [latest, setLatest] = useState<Latest | null>(null);
   const [lastInsert, setLastInsert] = useState<{ app: AppId; text: string; entryId: string } | null>(null);
   const [busyFile, setBusyFile] = useState(false);
+  const [promptClipId, setPromptClipId] = useState(PROMPT_CLIPS[0].id);
+  const [promptResult, setPromptResult] = useState<PromptResult | null>(null);
+  const [consentOpen, setConsentOpen] = useState(false);
+  const [promptHint, setPromptHint] = useState(false);
+  const mode = useRef<Mode>("dictation");
+  // the context is read while the Prompt hotkey is held (CMD-02): captured at the press, with the file choices
+  const promptMeta = useRef<{ withContext: boolean; choices: Record<string, string> }>({ withContext: false, choices: {} });
 
   // refs so the key handlers and timers always see the current values
-  const live = useRef({ phase, clipId, app, fields, cursor, level, latest, lastInsert });
-  live.current = { phase, clipId, app, fields, cursor, level, latest, lastInsert };
+  const live = useRef({ phase, clipId, promptClipId, app, fields, cursor, level, latest, lastInsert, consent });
+  live.current = { phase, clipId, promptClipId, app, fields, cursor, level, latest, lastInsert, consent };
   const timers = useRef<{ tick?: ReturnType<typeof setInterval>; process?: ReturnType<typeof setTimeout>; rest?: ReturnType<typeof setTimeout> }>({});
   const pressedAt = useRef(0);
   const holding = useRef(false);
-  const ids = { clip: useId(), level: useId(), file: useId() };
+  const ids = { clip: useId(), level: useId(), file: useId(), promptClip: useId() };
 
   const show = useCallback((p: PillPhase, said: string, restAfter?: number) => {
     setPhase(p);
@@ -118,6 +136,7 @@ export function DictateScreen() {
         guardKept: r.guard.kept.length > 0,
       });
       const appLabel = mode === "file" ? "File upload" : targetLabel(app);
+      setPromptResult(null);
       setLatest({
         entryId,
         source: mode === "file" ? "Transcribed file" : clip.label,
@@ -152,12 +171,65 @@ export function DictateScreen() {
     [addHistory, show, insertAtCursor]
   );
 
-  const startRecording = useCallback(() => {
+  /** CMD-01: a ramble becomes a structured prompt, tagged and code-aware, kept for preview before insert. */
+  const finishPrompt = useCallback(
+    (clip: PromptClip) => {
+      const { level, app } = live.current;
+      const { withContext, choices } = promptMeta.current;
+      const built = buildPrompt(clip, {
+        files: WORKSPACE_FILES,
+        openFile: OPEN_FILE,
+        known: KNOWN_IDENTIFIERS,
+        context: withContext ? EDITOR_CONTEXT : null,
+        choices,
+      });
+      if (isSilent(clip.raw, built.text)) {
+        show("silent", "Didn't hear anything. Nothing was inserted.", 2600);
+        return;
+      }
+      const offline = !isOnlineNow();
+      const status = offline ? "offline" : "not inserted";
+      const entryId = addHistory({
+        app,
+        mode: "prompt",
+        level,
+        clipId: clip.id,
+        raw: clip.raw,
+        cleaned: built.canned,
+        final: built.text,
+        words: countWords(built.text),
+        status,
+        guardKept: false,
+      });
+      setLatest(null);
+      setPromptResult({ entryId, clip, built, status, appLabel: targetLabel(app), edited: null });
+      setDoneText(offline ? "Saved offline" : "Prompt ready");
+      show("done", offline ? "Offline. Your prompt is saved and retries when you're back." : "Your prompt is ready. Review it, then insert.", 2600);
+    },
+    [addHistory, show]
+  );
+
+  const startRecording = useCallback((m: Mode = "dictation") => {
     if (holding.current || live.current.phase === "recording" || live.current.phase === "processing") return;
+    if (m === "prompt") {
+      if (!PROMPT_TARGETS.includes(live.current.app)) {
+        setPromptHint(true);
+        setAnnounce("Prompt Mode works in Code editor and AI chat. Switch the target to use it.");
+        return;
+      }
+      // PRV-06: ask once before Prompt Mode first reads the editor
+      if (live.current.consent === "unset") {
+        setConsentOpen(true);
+        return;
+      }
+      promptMeta.current = { withContext: live.current.consent === "allowed", choices: {} };
+    }
+    setPromptHint(false);
+    mode.current = m;
     holding.current = true;
     pressedAt.current = performance.now();
     setElapsed(0);
-    show("recording", "Recording");
+    show("recording", m === "prompt" ? "Recording a prompt" : "Recording");
     timers.current.tick = setInterval(() => setElapsed(performance.now() - pressedAt.current), 100);
   }, [show]);
 
@@ -171,9 +243,14 @@ export function DictateScreen() {
       return;
     }
     show("processing", "Processing");
+    if (mode.current === "prompt") {
+      const pclip = findPromptClip(live.current.promptClipId) ?? PROMPT_CLIPS[0];
+      timers.current.process = setTimeout(() => finishPrompt(pclip), PROCESS_MS);
+      return;
+    }
     const clip = findClip(live.current.clipId) ?? CLIPS[0];
     timers.current.process = setTimeout(() => finish(clip, "dictation"), PROCESS_MS);
-  }, [finish, show]);
+  }, [finish, finishPrompt, show]);
 
   const cancel = useCallback(() => {
     const p = live.current.phase;
@@ -202,13 +279,18 @@ export function DictateScreen() {
         if (!e.repeat) pasteLast();
         return;
       }
+      if (matchesHotkey(e, hotkeys.prompt)) {
+        e.preventDefault();
+        if (!e.repeat) startRecording("prompt");
+        return;
+      }
       if (matchesHotkey(e, hotkeys.record)) {
         e.preventDefault();
         if (!e.repeat) startRecording();
       }
     };
     const up = (e: KeyboardEvent) => {
-      if (holding.current && releasesHotkey(e, hotkeys.record)) stopRecording();
+      if (holding.current && releasesHotkey(e, mode.current === "prompt" ? hotkeys.prompt : hotkeys.record)) stopRecording();
     };
     // a hold that loses the window (switching apps) ends like a release
     const blur = () => holding.current && stopRecording();
@@ -272,8 +354,62 @@ export function DictateScreen() {
     }, PROCESS_MS);
   };
 
+  /** CMD-01 Insert: the whole prompt, once, at the cursor of the editor's agent chat or the AI chat. */
+  const insertPrompt = (text: string) => {
+    if (!promptResult) return;
+    if (!PROMPT_TARGETS.includes(app)) {
+      return notify.error("Switch to Code editor or AI chat", "pasting-fails", { description: "A prompt goes into an AI tool's text field." });
+    }
+    const target = insertAtCursor(text);
+    if (!target) return notify.error("Click a text field first", "pasting-fails", { description: `Click the ${TARGETS.find((t) => t.id === app)?.field}, then insert.` });
+    updateHistory(promptResult.entryId, { status: "inserted", final: text, words: countWords(text), app: target });
+    setPromptResult({ ...promptResult, status: "inserted", appLabel: targetLabel(target), edited: text === promptResult.built.text ? null : text });
+    setLastInsert({ app: target, text, entryId: promptResult.entryId });
+    setAnnounce(`Prompt inserted in ${targetLabel(target)}.`);
+    notify.success("Prompt inserted", { description: `Into the ${TARGETS.find((t) => t.id === target)?.field} in ${targetLabel(target)}.` });
+  };
+
+  /** CMD-03: use the other file for a phrase that matched two. */
+  const chooseFile = (phrase: string, file: string) => {
+    if (!promptResult) return;
+    promptMeta.current.choices = { ...promptMeta.current.choices, [phrase.toLowerCase()]: file };
+    const built = buildPrompt(promptResult.clip, {
+      files: WORKSPACE_FILES,
+      openFile: OPEN_FILE,
+      known: KNOWN_IDENTIFIERS,
+      context: promptResult.built.context,
+      choices: promptMeta.current.choices,
+    });
+    updateHistory(promptResult.entryId, { final: built.text, words: countWords(built.text) });
+    setPromptResult({ ...promptResult, built, edited: null });
+    setAnnounce(`Now using ${file}.`);
+  };
+
+  /** Press and hold handlers for a record button (mouse, touch, Space or Enter). */
+  const holdProps = (m: Mode) => ({
+    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      startRecording(m);
+    },
+    onPointerUp: stopRecording,
+    onPointerCancel: stopRecording,
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if ((e.key === " " || e.key === "Enter") && !e.altKey) {
+        e.preventDefault();
+        if (!e.repeat) startRecording(m);
+      }
+    },
+    onKeyUp: (e: React.KeyboardEvent) => {
+      if (e.key === " " || e.key === "Enter") stopRecording();
+    },
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  });
+
   const clip = findClip(clipId) ?? CLIPS[0];
-  const recording = phase === "recording";
+  const promptClip = findPromptClip(promptClipId) ?? PROMPT_CLIPS[0];
+  const recording = phase === "recording" && mode.current === "dictation";
+  const recordingPrompt = phase === "recording" && mode.current === "prompt";
+  const promptHere = PROMPT_TARGETS.includes(app);
 
   return (
     <div className="max-w-6xl">
@@ -350,22 +486,7 @@ export function DictateScreen() {
               type="button"
               aria-pressed={recording}
               aria-describedby={`${ids.clip}-hint`}
-              onPointerDown={(e) => {
-                e.currentTarget.setPointerCapture(e.pointerId);
-                startRecording();
-              }}
-              onPointerUp={stopRecording}
-              onPointerCancel={stopRecording}
-              onKeyDown={(e) => {
-                if ((e.key === " " || e.key === "Enter") && !e.altKey) {
-                  e.preventDefault();
-                  if (!e.repeat) startRecording();
-                }
-              }}
-              onKeyUp={(e) => {
-                if (e.key === " " || e.key === "Enter") stopRecording();
-              }}
-              onContextMenu={(e) => e.preventDefault()}
+              {...holdProps("dictation")}
               className={cn(
                 "grid size-32 touch-none place-items-center rounded-full text-base font-semibold select-none",
                 "transition-[transform,background-color] duration-150 ease-[cubic-bezier(.22,1,.36,1)]",
@@ -381,6 +502,59 @@ export function DictateScreen() {
               <kbd className="font-mono text-ink">{hotkeys.pasteLast}</kbd> pastes your last dictation.
             </p>
           </div>
+
+          {/* CMD-01 Prompt Mode */}
+          <section aria-labelledby="prompt-mode-title" className="space-y-3 rounded-2xl bg-surface px-5 py-5 ring-1 ring-line">
+            <h3 id="prompt-mode-title" className="text-sm font-semibold text-ink">
+              Prompt Mode
+            </h3>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              In Code editor or AI chat, hold <kbd className="font-mono text-ink">{hotkeys.prompt}</kbd> and ramble. You get a clear
+              prompt with goal, context, constraints and steps.
+            </p>
+            <div>
+              <label htmlFor={ids.promptClip} className="mb-1.5 block text-sm font-medium text-ink">
+                Prompt clip
+              </label>
+              <select
+                id={ids.promptClip}
+                value={promptClipId}
+                onChange={(e) => setPromptClipId(e.target.value)}
+                className="h-12 w-full rounded-xl border border-[var(--line-strong)] bg-[#fbfdff] px-3 text-ink"
+              >
+                {PROMPT_CLIPS.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label} ({Math.round(c.durationMs / 1000)} s)
+                  </option>
+                ))}
+              </select>
+              <p className="mt-2 font-mono text-[13px] leading-relaxed text-muted-foreground">&ldquo;{promptClip.raw}&rdquo;</p>
+            </div>
+            <button
+              type="button"
+              aria-pressed={recordingPrompt}
+              {...holdProps("prompt")}
+              className={cn(
+                "flex min-h-12 w-full touch-none items-center justify-center rounded-full text-sm font-semibold select-none",
+                "transition-[transform,background-color] duration-150 ease-[cubic-bezier(.22,1,.36,1)]",
+                recordingPrompt ? "scale-[.97] bg-ink text-sky" : promptHere ? "bg-ink text-sky" : "border border-[var(--line-strong)] text-ink"
+              )}
+            >
+              {recordingPrompt ? "Recording a prompt" : "Hold for Prompt Mode"}
+            </button>
+            {promptHint && !promptHere && (
+              <p role="status" className="rounded-xl bg-[#f6e3c6] px-3 py-2 text-sm text-ink">
+                Prompt Mode works in Code editor and AI chat.{" "}
+                <button type="button" onClick={() => setApp("code")} className="m-link min-h-11 font-medium text-ink">
+                  Switch to Code editor
+                </button>
+              </p>
+            )}
+            <p className="text-xs text-muted-foreground">
+              Editor context:{" "}
+              {consent === "allowed" ? "allowed, read only while you hold the hotkey" : consent === "denied" ? "not shared" : "asks the first time"}
+            </p>
+          </section>
 
           <Card className="gap-2 px-5 py-5">
             <h3 className="text-sm font-semibold text-ink">Transcribe a file</h3>
@@ -412,7 +586,9 @@ export function DictateScreen() {
       </div>
 
       <div className="mt-8 max-w-4xl">
-        {latest ? (
+        {promptResult ? (
+          <PromptCard key={promptResult.entryId} result={promptResult} onInsert={insertPrompt} onChoose={chooseFile} onCopy={(t) => void copyText(t)} />
+        ) : latest ? (
           <ResultCard key={latest.entryId} latest={latest} onCopy={(t) => void copyText(t)} onReinsert={reinsert} />
         ) : (
           <p className="text-sm text-muted-foreground">Your result shows here after your first dictation.</p>
@@ -422,11 +598,23 @@ export function DictateScreen() {
       <p className="sr-only" aria-live="polite">
         {announce}
       </p>
+      <ConsentDialog
+        open={consentOpen}
+        onChoice={(allow) => {
+          setConsentOpen(false);
+          setPromptConsent(allow ? "allowed" : "denied");
+          setAnnounce(`Saved. Hold ${hotkeys.prompt} or the Prompt Mode button again to record.`);
+          notify.info(allow ? "Editor context allowed" : "No editor context", {
+            description: `Hold ${hotkeys.prompt} or the Prompt Mode button again to record.`,
+          });
+        }}
+      />
       <OverlayPill
         phase={phase}
         elapsedMs={elapsed}
         doneText={doneText}
         hotkey={hotkeys.record}
+        prompt={mode.current === "prompt"}
         pos={account?.overlay ?? null}
         onMove={(p) => setOverlay(p)}
       />

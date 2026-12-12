@@ -11,13 +11,15 @@ import { emptyFields, type AppId } from "@/lib/mock/targets";
 
 export type ContactMessage = { id: string; at: string; message: string; plan: Plan; browser: string; appVersion: string };
 
-export type Hotkeys = { record: string; pasteLast: string };
+export type Hotkeys = { record: string; pasteLast: string; prompt: string };
+/** PRV-06: asked once, before Prompt Mode first reads the editor */
+export type PromptConsent = "unset" | "allowed" | "denied";
 
 export type HistoryEntry = {
   id: string;
   at: string;
   app: string;
-  mode: "dictation" | "file";
+  mode: "dictation" | "file" | "prompt";
   level: Level;
   clipId: string;
   raw: string;
@@ -40,7 +42,7 @@ export type AccountState = {
   role: Role;
   contactMessages: ContactMessage[];
   /** step 2: the clean-up level (onboarding sets it in step 7) and the hotkeys (Settings rebinds them in step 6) */
-  settings: { cleanupLevel: Level; hotkeys: Hotkeys };
+  settings: { cleanupLevel: Level; hotkeys: Hotkeys; promptConsent: PromptConsent };
   /** CAP-03: where the overlay pill was dragged, in px from the top left; null is the default spot */
   overlay: { x: number; y: number } | null;
   history: HistoryEntry[];
@@ -48,7 +50,7 @@ export type AccountState = {
   seededAt: string;
 };
 
-export const DEFAULT_HOTKEYS: Hotkeys = { record: "Alt+Space", pasteLast: "Alt+Shift+V" };
+export const DEFAULT_HOTKEYS: Hotkeys = { record: "Alt+Space", pasteLast: "Alt+Shift+V", prompt: "Alt+P" };
 
 type Persisted = { session: string | null; accounts: Record<string, AccountState> };
 
@@ -66,6 +68,7 @@ type Store = Persisted & {
   resetDemoData: () => void;
   addContactMessage: (m: Omit<ContactMessage, "id" | "at">) => void;
   setCleanupLevel: (level: Level) => void;
+  setPromptConsent: (c: PromptConsent) => void;
   setOverlay: (pos: { x: number; y: number } | null) => void;
   addHistory: (e: Omit<HistoryEntry, "id" | "at">) => string;
   updateHistory: (id: string, patch: Partial<HistoryEntry>) => void;
@@ -83,7 +86,7 @@ export function seedAccount(email: string): AccountState {
     plan: a.plan,
     role: a.role,
     contactMessages: [],
-    settings: { cleanupLevel: "standard", hotkeys: { ...DEFAULT_HOTKEYS } },
+    settings: { cleanupLevel: "standard", hotkeys: { ...DEFAULT_HOTKEYS }, promptConsent: "unset" },
     overlay: null,
     history: seedHistory(),
     dictate: { fields: emptyFields(), cursor: { chat: true, email: false, code: false, ai: false, page: false }, lastCursor: "chat" },
@@ -169,6 +172,7 @@ export const useAppStore = create<Store>()(
       resetDemoData: () => set({ accounts: seedAll() }),
       setCleanupLevel: (level) => patchMe(set, get, (a) => ({ settings: { ...a.settings, cleanupLevel: level } })),
       setOverlay: (pos) => patchMe(set, get, () => ({ overlay: pos })),
+      setPromptConsent: (c) => patchMe(set, get, (a) => ({ settings: { ...a.settings, promptConsent: c } })),
       addHistory: (e) => {
         const id = crypto.randomUUID();
         patchMe(set, get, (a) => ({ history: [{ ...e, id, at: new Date().toISOString() }, ...a.history] }));
@@ -198,7 +202,12 @@ export const useAppStore = create<Store>()(
         for (const [email, saved] of Object.entries(p.accounts ?? {})) {
           const seed = current.accounts[email];
           accounts[email] = seed
-            ? { ...seed, ...saved, settings: { ...seed.settings, ...saved.settings }, dictate: { ...seed.dictate, ...saved.dictate } }
+            ? {
+                ...seed,
+                ...saved,
+                settings: { ...seed.settings, ...saved.settings, hotkeys: { ...seed.settings.hotkeys, ...saved.settings?.hotkeys } },
+                dictate: { ...seed.dictate, ...saved.dictate },
+              }
             : saved;
         }
         return { ...current, session: p.session ?? null, accounts };
