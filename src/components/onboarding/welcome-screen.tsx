@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ChangesPanel } from "@/components/dictate/changes-panel";
 import { MicStep } from "@/components/onboarding/mic-step";
 import { IdeExtension } from "@/components/onboarding/ide-extension";
+import { MotionPrefs } from "@/components/app/motion-prefs";
 import { PasteList } from "@/components/settings/paste-list";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
@@ -139,6 +140,7 @@ export function WelcomeScreen() {
       <p aria-live="polite" className="sr-only">
         {`Step ${step + 1} of ${STEPS.length}: ${STEPS[step].title}`}
       </p>
+      <MotionPrefs />
     </div>
   );
 }

@@ -10,6 +10,8 @@ import { CheckoutDialog } from "@/components/billing/checkout-dialog";
 import { RetryQueue } from "@/components/app/retry-queue";
 import { Logo } from "@/components/logo";
 import { Toaster } from "@/components/ui/sonner";
+import { Announcer } from "@/components/app/announcer";
+import { MotionPrefs } from "@/components/app/motion-prefs";
 import { useOnline } from "@/lib/online";
 import { notify } from "@/lib/notify";
 import { hasPro } from "@/lib/billing";
@@ -141,6 +143,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <JudgeTools />
       <Toaster />
+      <Announcer />
+      <MotionPrefs />
     </div>
   );
 }

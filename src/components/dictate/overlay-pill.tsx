@@ -24,13 +24,16 @@ type Props = {
   warn?: boolean;
   /** SET-02: the active mic */
   mic?: string;
+  /** ACC-02: about 1.5 times larger with a high-contrast outline, and the state in words beside it */
+  large?: boolean;
+  textStatus?: boolean;
   onMove: (pos: { x: number; y: number }) => void;
 };
 
 const BARS = [0.55, 0.9, 0.7, 1, 0.6, 0.85, 0.5];
 const time = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 
-export function OverlayPill({ phase, elapsedMs, doneText, hotkey, pos, prompt, handsFree, warn, mic, onMove }: Props) {
+export function OverlayPill({ phase, elapsedMs, doneText, hotkey, pos, prompt, handsFree, warn, mic, large, textStatus, onMove }: Props) {
   const reduce = useReducedMotion();
   const box = useRef<HTMLDivElement>(null);
   const pill = useRef<HTMLDivElement>(null);
@@ -55,7 +58,7 @@ export function OverlayPill({ phase, elapsedMs, doneText, hotkey, pos, prompt, h
       cancelAnimationFrame(raf);
       removeEventListener("resize", fit);
     };
-  }, [pos, phase]);
+  }, [pos, phase, large, textStatus]);
 
   const commit = () => {
     const r = pill.current?.getBoundingClientRect();
@@ -98,13 +101,15 @@ export function OverlayPill({ phase, elapsedMs, doneText, hotkey, pos, prompt, h
         aria-label="Dictation status. Drag it, or use the arrow keys to move it."
         onKeyDown={onKey}
         className={cn(
-          "pointer-events-auto absolute flex h-11 cursor-grab touch-none items-center gap-3 rounded-full px-4 text-sm font-medium shadow-[0_16px_32px_-12px_#14233b80] select-none active:cursor-grabbing",
-          phase === "recording" ? "bg-ink text-sky" : "bg-surface text-ink ring-1 ring-[var(--line-strong)]"
+          "pointer-events-auto absolute flex cursor-grab touch-none items-center rounded-full font-medium shadow-[0_16px_32px_-12px_#14233b80] select-none active:cursor-grabbing",
+          large ? "h-16 gap-4 px-6 text-lg outline-3 outline-offset-2 outline-ink" : "h-11 gap-3 px-4 text-sm",
+          phase === "recording" ? "bg-ink text-sky" : "bg-surface text-ink ring-1 ring-[var(--line-strong)]",
+          large && phase === "recording" && "outline-amber-soft"
         )}
       >
         {phase === "recording" && (
           <>
-            <span aria-hidden className="size-2.5 rounded-full bg-[#e25b52]" />
+            <span aria-hidden className={cn("rounded-full bg-[#e25b52]", large ? "size-4" : "size-2.5")} />
             {prompt && <span className="rounded-full bg-amber-soft px-2 py-0.5 text-xs font-semibold text-ink">Prompt</span>}
             {handsFree && <span className="rounded-full bg-amber-soft px-2 py-0.5 text-xs font-semibold text-ink">Hands-free</span>}
             {warn && <span className="rounded-full bg-amber px-2 py-0.5 text-xs font-semibold text-[#fff8ef]">30 seconds left</span>}
@@ -112,7 +117,7 @@ export function OverlayPill({ phase, elapsedMs, doneText, hotkey, pos, prompt, h
             <span aria-hidden className="flex h-5 items-center gap-[3px]">
               {BARS.map((b, i) => {
                 const h = reduce ? b : 0.25 + 0.75 * Math.abs(Math.sin(elapsedMs / (140 + i * 23) + i));
-                return <span key={i} className="w-[3px] rounded-full bg-amber-soft" style={{ height: `${Math.round(h * 20)}px` }} />;
+                return <span key={i} className={cn("rounded-full bg-amber-soft", large ? "w-[5px]" : "w-[3px]")} style={{ height: `${Math.round(h * (large ? 30 : 20))}px` }} />;
               })}
             </span>
             {mic && <span className="hidden text-xs font-normal text-sky/80 sm:inline">{mic}</span>}
@@ -120,7 +125,7 @@ export function OverlayPill({ phase, elapsedMs, doneText, hotkey, pos, prompt, h
         )}
         {phase === "processing" && (
           <>
-            <span aria-hidden className={cn("size-3 rounded-full border-2 border-amber border-t-transparent", !reduce && "animate-spin")} />
+            <span aria-hidden className={cn("rounded-full border-2 border-amber border-t-transparent", large ? "size-5" : "size-3", !reduce && "animate-spin")} />
             Processing
           </>
         )}
@@ -136,6 +141,12 @@ export function OverlayPill({ phase, elapsedMs, doneText, hotkey, pos, prompt, h
             <span className="whitespace-nowrap">{label}</span>
             {phase === "idle" && <span className="hidden font-mono text-xs text-muted-foreground md:inline">hold {hotkey}</span>}
           </>
+        )}
+        {/* ACC-02: the state in words, for anyone who doesn't rely on colour or icons */}
+        {textStatus && (phase === "recording" || phase === "processing") && (
+          <span className="rounded-full bg-surface px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-ink ring-1 ring-ink">
+            {phase === "recording" ? (handsFree ? "Hands-free on" : prompt ? "Recording a prompt" : "Recording") : "Processing"}
+          </span>
         )}
       </motion.div>
     </div>

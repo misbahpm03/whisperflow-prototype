@@ -36,6 +36,7 @@ import { shortDate, toUK } from "../src/lib/spelling.ts";
 import { crossGuard, detectLanguage } from "../src/lib/language.ts";
 import { priceFor } from "../src/lib/mock/regional.ts";
 import { effectiveSettings, withinRetention } from "../src/lib/policy.ts";
+import { applyScratch, voiceStop } from "../src/lib/voice-commands.ts";
 import { comboFromEvent, hotkeyProblem, matchesHotkey } from "../src/lib/hotkeys.ts";
 
 const clip = (id) => CLIPS.find((c) => c.id === id);
@@ -557,6 +558,33 @@ assert.equal(matchesHotkey({ code: "KeyD", altKey: false, shiftKey: true, ctrlKe
   assert.equal(withinRetention(new Date(2026, 11, 4).toISOString(), t, 7), false);
   assert.equal(withinRetention(new Date(2026, 11, 6).toISOString(), t, 7), true);
   assert.equal(withinRetention(new Date(2025, 0, 1).toISOString(), t, 0), true, "no cap");
+}
+
+// voice stop and correct (ACC-03)
+{
+  const sc = CLIPS.find((c) => c.id === "scratch");
+  const r = processClip(sc, "standard");
+  assert.equal(r.final, "Send the report to Rafi today. I'll send it tomorrow morning.");
+  assert.deepEqual(r.scratched, ["Actually, it needs one more review."]);
+  assert.equal(r.guard.kept.length, 0, "the guard treats a scratched sentence as intended");
+  assert.equal(applyScratch("Please scratch that line from the doc.").scratched.length, 0, "scratch that inside a sentence stays");
+  assert.equal(processClip(sc, "off").final, sc.raw, "Off keeps your words as heard");
+  const vs = CLIPS.find((c) => c.id === "voice-stop");
+  const hf = processClip(vs, "standard", [], [], undefined, "off", { handsFree: true });
+  assert.equal(hf.final, "Remind the team the demo moved to Thursday.");
+  assert.equal(hf.voiceStopped, true);
+  assert.equal(hf.guard.kept.length, 0);
+  assert.equal(processClip(vs, "standard").voiceStopped, false, "only in hands-free");
+  const ds = CLIPS.find((c) => c.id === "dont-stop");
+  const d = processClip(ds, "standard", [], [], undefined, "off", { handsFree: true });
+  assert.equal(d.voiceStopped, false, "don't stop the build doesn't end hands-free");
+  assert.equal(d.final, "Don't stop the build until the tests pass.");
+  assert.equal(voiceStop("please don't stop").stopped, false);
+  assert.equal(voiceStop("that's all. Stop.").stopped, true);
+  for (const c of CLIPS.filter((x) => !["scratch", "voice-stop"].includes(x.id))) {
+    assert.equal(applyScratch(c.standard).scratched.length, 0, `${c.id} has no scratch`);
+    assert.equal(voiceStop(c.standard).stopped, false, `${c.id} has no voice stop`);
+  }
 }
 
 console.log("check-logic: all passed");

@@ -157,6 +157,33 @@ export const CLIPS: Clip[] = [
     english: "Set the meeting for 3 pm tomorrow, and invite Rafi.",
   },
   {
+    // step 18, ACC-03: "scratch that" removes the sentence before it
+    id: "scratch",
+    label: "Scratch that",
+    durationMs: 7600,
+    raw: "send the report to Rafi today. Actually it needs one more review. scratch that. I'll send it tomorrow morning.",
+    light: "Send the report to Rafi today. Actually, it needs one more review. Scratch that. I'll send it tomorrow morning.",
+    standard: "Send the report to Rafi today. Actually, it needs one more review. Scratch that. I'll send it tomorrow morning.",
+  },
+  {
+    // step 18, ACC-03: in hands-free, a closing "stop" ends it
+    id: "voice-stop",
+    label: "Hands-free, ends with stop",
+    durationMs: 4200,
+    raw: "um, remind the team the demo moved to Thursday, stop",
+    light: "Remind the team the demo moved to Thursday, stop.",
+    standard: "Remind the team the demo moved to Thursday, stop.",
+  },
+  {
+    // step 18, ACC-03: "stop" inside a sentence is just a word
+    id: "dont-stop",
+    label: "Don't stop the build",
+    durationMs: 3600,
+    raw: "don't stop the build until the tests pass",
+    light: "Don't stop the build until the tests pass.",
+    standard: "Don't stop the build until the tests pass.",
+  },
+  {
     id: "short",
     label: "Short one",
     durationMs: 1600,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useReducedMotion } from "framer-motion";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { MICS } from "@/lib/mock/settings";
 import { useAccount, useAppStore } from "@/lib/store";
 import { cn } from "@/lib/utils";

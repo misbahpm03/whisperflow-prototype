@@ -244,3 +244,13 @@
 
 /* onboarding: the fake permission progress fills once */
 @keyframes wf-grant { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* ACC-02: the app's "Reduce motion" switch does what the system setting does */
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+html[data-reduce-motion="true"] .wf-drawer[open] { animation: none; }

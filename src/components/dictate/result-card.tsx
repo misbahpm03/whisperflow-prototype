@@ -42,6 +42,8 @@ export type Latest = {
   /** SET-05 */
   uk: boolean;
   at: string;
+  /** ACC-03: sentences removed by "scratch that" */
+  scratched?: string[];
   status: HistoryStatus;
 };
 
@@ -107,6 +109,11 @@ export function ResultCard({
           {latest.uk && <span className="rounded-full bg-sky px-2.5 py-1 text-xs font-medium text-ink ring-1 ring-line">UK spelling</span>}
           {latest.translatedFrom && <span className="rounded-full bg-sky px-2.5 py-1 text-xs font-medium text-ink ring-1 ring-line">Translated from {latest.translatedFrom}</span>}
         </div>
+        {!!latest.scratched?.length && (
+          <p className="text-sm text-ink">
+            Scratched: {latest.scratched.map((x) => `\u201c${x}\u201d`).join(", ")} You said &ldquo;scratch that&rdquo;, so it was removed.
+          </p>
+        )}
         {latest.corrections.length > 0 && (
           <p className="text-sm text-ink">
             {latest.corrections.map((c) => `Corrected: ${c.from} to ${c.to}`).join(". ")}. You corrected yourself, so the meaning guard kept your correction.
@@ -165,7 +172,7 @@ export function ResultCard({
         )}
       </div>
 
-      {open && <ChangesPanel id={panel} raw={latest.raw} final={latest.final} guarded={latest.guarded} dict={latest.dict} snippets={latest.snippets} corrections={latest.corrections} translatedFrom={latest.translatedFrom} onReinsert={onReinsert} />}
+      {open && <ChangesPanel id={panel} raw={latest.raw} final={latest.final} guarded={latest.guarded} dict={latest.dict} snippets={latest.snippets} corrections={latest.corrections} scratched={latest.scratched} translatedFrom={latest.translatedFrom} onReinsert={onReinsert} />}
     </Card>
   );
 }

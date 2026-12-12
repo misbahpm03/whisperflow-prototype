@@ -20,6 +20,7 @@ export function ChangesPanel({
   dict = [],
   snippets = [],
   corrections = [],
+  scratched = [],
   translatedFrom = null,
   onReinsert,
   reinsertLabel = "Re-insert",
@@ -34,6 +35,8 @@ export function ChangesPanel({
   snippets?: { cue: string; text: string; team?: boolean }[];
   /** OUT-06 */
   corrections?: { from: string; to: string }[];
+  /** ACC-03: sentences removed by "scratch that" */
+  scratched?: string[];
   /** CAP-11: the original was in another language; show Original and English instead of a word diff */
   translatedFrom?: string | null;
   onReinsert: (text: string) => void;
@@ -95,6 +98,11 @@ export function ChangesPanel({
           " Text with a dashed outline is a snippet."}
         {teamKeys.size > 0 && " Words in green are from your team."}
       </p>
+      {scratched.length > 0 && (
+        <p className="mt-2 text-sm font-medium text-ink">
+          Scratched: {scratched.map((x) => `\u201c${x}\u201d`).join(", ")}
+        </p>
+      )}
       {corrections.length > 0 && (
         <p className="mt-2 text-sm font-medium text-ink">
           {corrections.map((c) => `Corrected: ${c.from} to ${c.to}`).join(". ")}

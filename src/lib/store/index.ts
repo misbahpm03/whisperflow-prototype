@@ -94,6 +94,8 @@ export type Settings = {
   training: boolean;
   /** PRV-04: app ids where WhisperFlow never records, reads context or inserts */
   neverListen: string[];
+  /** ACC-02 display options; reduceMotion off means "follow the system setting" */
+  a11y: { largeOverlay: boolean; reduceMotion: boolean; pillText: boolean };
   /** SET-05: US or UK English, for spelling and dates */
   spelling: "us" | "uk";
   /** CAP-10, CAP-11: translate other languages to English, off by default */
@@ -230,6 +232,7 @@ export function seedAccount(email: string): AccountState {
       ideExtension: a.plan === "pro",
       audioDays: 7,
       spelling: "us",
+      a11y: { largeOverlay: false, reduceMotion: false, pillText: false },
       translate: false,
       rules: { chat: { ...DEFAULT_RULE }, email: { ...DEFAULT_RULE }, code: { ...DEFAULT_RULE }, ai: { ...DEFAULT_RULE }, terminal: { ...DEFAULT_RULE }, page: { ...DEFAULT_RULE } },
     },
@@ -422,6 +425,7 @@ export const useAppStore = create<Store>()(
                   mic: { ...seed.settings.mic, ...saved.settings?.mic },
                   behaviour: { ...seed.settings.behaviour, ...saved.settings?.behaviour },
                   rules: { ...seed.settings.rules, ...saved.settings?.rules },
+                  a11y: { ...seed.settings.a11y, ...saved.settings?.a11y },
                 },
                 // a save from before the Terminal target (step 12) gets its empty field
                 dictate: {

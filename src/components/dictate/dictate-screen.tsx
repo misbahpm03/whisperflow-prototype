@@ -30,6 +30,9 @@ import { prepare, SendFlow, type Pending } from "@/components/integrations/send-
 import { SendToMenu } from "@/components/integrations/send-to-menu";
 import { parseCommand, type Command } from "@/lib/integrations";
 import { detectLanguage } from "@/lib/language";
+import { announce } from "@/lib/announce";
+import { voiceStop } from "@/lib/voice-commands";
+import { appReducesMotion } from "@/hooks/use-reduced-motion";
 import { cn } from "@/lib/utils";
 
 // Dictate (build step 2): CAP-01 hold to record, CAP-03 overlay, CAP-04 cancel, CAP-09 silence filter,
@@ -66,6 +69,9 @@ async function copyText(text: string) {
     notify.error("Couldn't copy", "pasting-fails", { description: "Your browser blocked the clipboard. Select the text and copy it." });
   }
 }
+
+// ACC-02: every state goes through the shared announcer (polite; errors assertive), once per change
+const setAnnounce = (said: string, assertive = false) => announce(said, assertive);
 
 export function DictateScreen() {
   const account = useAccount();
@@ -105,7 +111,8 @@ export function DictateScreen() {
   const [phase, setPhase] = useState<PillPhase>("idle");
   const [doneText, setDoneText] = useState("Done");
   const [elapsed, setElapsed] = useState(0);
-  const [announce, setAnnounce] = useState("");
+  // ACC-03: this dictation came from hands-free, so a closing "stop" ends it
+  const hfDictation = useRef(false);
   const [latest, setLatest] = useState<Latest | null>(null);
   const [lastInsert, setLastInsert] = useState<{ app: AppId; text: string; entryId: string } | null>(null);
   const [busyFile, setBusyFile] = useState(false);
@@ -163,9 +170,9 @@ export function DictateScreen() {
   const holding = useRef(false);
   const ids = { clip: useId(), level: useId(), file: useId(), promptClip: useId() };
 
-  const show = useCallback((p: PillPhase, said: string, restAfter?: number) => {
+  const show = useCallback((p: PillPhase, said: string, restAfter?: number, assertive = false) => {
     setPhase(p);
-    setAnnounce(said);
+    announce(said, assertive);
     clearTimeout(timers.current.rest);
     if (restAfter) timers.current.rest = setTimeout(() => setPhase("idle"), restAfter);
   }, []);
@@ -181,7 +188,7 @@ export function DictateScreen() {
       const base = useAppStore.getState().accounts[useAppStore.getState().session ?? ""]?.dictate.fields[target] ?? "";
       const full = base ? `${base}${target === "email" || target === "page" ? "\n\n" : " "}${text}` : text;
       const put = (v: string) => setDictate((d) => ({ fields: { ...d.fields, [target]: v } }));
-      if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches || appReducesMotion()) {
         put(full);
         return done?.();
       }
@@ -241,11 +248,13 @@ export function DictateScreen() {
       if (lang.other && !st.translate) {
         setLangBlock(lang.label);
         setDoneText("Not inserted");
-        show("done", `This sounded like ${lang.label}. WhisperFlow writes English for now. Turn on translation in Settings.`, 2600);
+        show("done", `Failed: this sounded like ${lang.label}. WhisperFlow writes English for now. Turn on translation in Settings.`, 2600, true);
         return;
       }
       setLangBlock(null);
-      const r = processClip(clip, level, dictionary, snippets, teamShared, rule.tone, { translate: st.translate, uk: st.spelling === "uk" });
+      const fromHandsFree = hfDictation.current;
+      hfDictation.current = false;
+      const r = processClip(clip, level, dictionary, snippets, teamShared, rule.tone, { translate: st.translate, uk: st.spelling === "uk", handsFree: fromHandsFree });
       // INS-06: Shift was held on release; CAP-08: the 5 minute limit stopped it
       const wantSend = sendRef.current && mode === "dictation" && SEND_APPS.includes(app);
       sendRef.current = false;
@@ -300,28 +309,33 @@ export function DictateScreen() {
         crossMissing: r.crossMissing,
         uk: r.uk,
         at: now().toISOString(),
+        scratched: r.scratched,
         status,
       });
       const limitNote = atLimit ? "Stopped at the 5 minute limit. Nothing was cut. " : "";
       if (passwordBlock) {
         setDoneText("Not inserted");
-        show("done", "WhisperFlow never types into password fields. Saved to History.", 2600);
+        show("done", "Failed: WhisperFlow never types into password fields. Saved to History.", 2600, true);
         notify.error("WhisperFlow never types into password fields", "password-fields", { description: "Your text is saved in History, not inserted." });
       } else if (offline) {
         setDoneText("Saved offline");
-        show("done", "Offline. Saved, and it retries when you're back.", 2600);
+        show("done", "Offline, will retry. Your dictation is saved.", 2600);
         notify.info("Offline, will retry", { description: "Your dictation is saved. It goes to History once you're back online." });
       } else if (target) {
         setLastInsert({ app: target, text: r.final, entryId });
         const how = typed ? "Typed as keystrokes" : "Inserted";
-        setDoneText(wantSend ? "Sent" : how);
-        show("done", `${limitNote}${how} in ${appLabel}.${wantSend ? (target === "terminal" ? " Sent: the agent is running it." : " Sent.") : ""}`, 2600);
+        setDoneText(r.voiceStopped ? "Stopped by voice" : wantSend ? "Sent" : how);
+        show(
+          "done",
+          `${r.voiceStopped ? "Stopped by voice. " : ""}${limitNote}${how} into ${appLabel}.${wantSend ? (target === "terminal" ? " Sent: the agent is running it." : " Sent.") : ""}`,
+          2600
+        );
         notify.success(atLimit ? "Stopped at the 5 minute limit. Nothing was cut." : wantSend ? `${how} and sent` : how, {
           description: `Into the ${TARGETS.find((t) => t.id === target)?.field} in ${appLabel}.${typed ? " This app takes keystrokes, so the text was typed as one message." : ""}`,
         });
       } else {
-        setDoneText("Saved to History");
-        show("done", "No text field in focus. Saved to History.", 2600);
+        setDoneText(r.voiceStopped ? "Stopped by voice" : "Saved to History");
+        show("done", `${r.voiceStopped ? "Stopped by voice. " : ""}No text field in focus. Saved to History.`, 2600);
         notify.info("Saved to History", {
           description: mode === "file" ? "Your transcript is ready to copy." : "No text field had the cursor, so nothing was inserted.",
           action: { label: "Copy", onClick: () => void copyText(r.final) },
@@ -482,21 +496,26 @@ export function DictateScreen() {
     setElapsed(0);
     if (live.current.settings.behaviour.sounds) playTone("start");
     show("recording", `Hands-free on. Tap ${live.current.settings.hotkeys.record} or the Hands-free button to stop.`);
-    const clipMs = (findClip(live.current.clipId) ?? CLIPS[0]).durationMs;
+    const hfClip = findClip(live.current.clipId) ?? CLIPS[0];
+    const clipMs = hfClip.durationMs;
+    // ACC-03: a clip that ends with a spoken "stop" ends hands-free right there
+    const saysStop = voiceStop(hfClip.raw).stopped;
     warnedRef.current = false;
     setPillWarn(false);
     timers.current.tick = setInterval(() => {
       const t = (performance.now() - pressedAt.current) * (live.current.speedUp ? SPEED_UP : 1);
       setElapsed(t);
+      if (saysStop && t >= clipMs) return stopHandsFreeRef.current(false, false, true);
       if (t - clipMs >= (live.current.demoStop ? DEMO_SILENCE_MS : SILENCE_STOP_MS)) return stopHandsFreeRef.current(true);
       limitTick(t, () => stopHandsFreeRef.current(false, true));
     }, 100);
   }, [show]);
 
   const stopHandsFree = useCallback(
-    (auto = false, atLimit = false) => {
+    (auto = false, atLimit = false, byVoice = false) => {
       if (!handsFree.current) return;
       handsFree.current = false;
+      hfDictation.current = true;
       setHandsFreeOn(false);
       setPillWarn(false);
       clearInterval(timers.current.tick);
@@ -505,7 +524,13 @@ export function DictateScreen() {
       const secs = live.current.demoStop ? 5 : 30;
       show(
         "processing",
-        atLimit ? "Stopped at the 5 minute limit. Processing everything recorded." : auto ? `No speech for ${secs} seconds, so hands-free stopped. Processing.` : "Hands-free off. Processing."
+        byVoice
+          ? "Stopped by voice. Processing."
+          : atLimit
+            ? "Stopped at the 5 minute limit. Processing everything recorded."
+            : auto
+              ? `No speech for ${secs} seconds, so hands-free stopped. Processing.`
+              : "Hands-free off. Processing."
       );
       const clip = findClip(live.current.clipId) ?? CLIPS[0];
       timers.current.process = setTimeout(() => finish(clip, "dictation"), PROCESS_MS);
@@ -1094,9 +1119,6 @@ export function DictateScreen() {
         )}
       </div>
 
-      <p className="sr-only" aria-live="polite">
-        {announce}
-      </p>
       <ConsentDialog
         open={consentOpen}
         onChoice={(allow) => {
@@ -1118,6 +1140,8 @@ export function DictateScreen() {
         prompt={mode.current === "prompt"}
         handsFree={handsFreeOn}
         warn={pillWarn}
+        large={settings.a11y.largeOverlay}
+        textStatus={settings.a11y.pillText}
         pos={account?.overlay ?? null}
         onMove={(p) => setOverlay(p)}
       />
