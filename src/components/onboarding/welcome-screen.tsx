@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ChangesPanel } from "@/components/dictate/changes-panel";
 import { MicStep } from "@/components/onboarding/mic-step";
 import { IdeExtension } from "@/components/onboarding/ide-extension";
+import { PasteList } from "@/components/settings/paste-list";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { countWords, processClip, type Level } from "@/lib/dictation";
@@ -26,6 +27,8 @@ const ALL_STEPS = [
   { id: "mic", title: "Check your microphone" },
   // ONB-06: only for people who write code prompts
   { id: "ide", title: "Add the editor extension" },
+  // ONB-07: optional
+  { id: "terms", title: "Teach WhisperFlow your words" },
   { id: "practice", title: "Try your first dictation" },
 ] as const;
 
@@ -105,6 +108,14 @@ export function WelcomeScreen() {
               <div className="space-y-4">
                 <p className="text-muted-foreground">Add the VS Code or Cursor extension so Prompt Mode can see your open file.</p>
                 <IdeExtension onSkip={() => setStep(step + 1)} />
+              </div>
+            )}
+            {STEPS[step].id === "terms" && (
+              <div className="space-y-4">
+                <p className="text-muted-foreground">
+                  Optional. Paste names, product words or repo terms so they&apos;re spelled your way from the first dictation. You can skip this.
+                </p>
+                <PasteList compact />
               </div>
             )}
             {STEPS[step].id === "practice" && <PracticeStep />}

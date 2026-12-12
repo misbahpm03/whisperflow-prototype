@@ -11,6 +11,8 @@ import type { Replacement } from "@/lib/dictionary";
 import type { HistoryStatus } from "@/lib/store";
 import { DataReceipt } from "@/components/dictate/data-receipt";
 import { ReportButton } from "@/components/dictate/report-button";
+import { shortDate } from "@/lib/spelling";
+import { useAccount } from "@/lib/store";
 
 export type Latest = {
   entryId: string;
@@ -34,6 +36,12 @@ export type Latest = {
   tone: "off" | "casual" | "polished";
   typed: boolean;
   sent: boolean;
+  /** CAP-11: the language the English came from, and anything the cross-language guard found missing */
+  translatedFrom: string | null;
+  crossMissing: string[];
+  /** SET-05 */
+  uk: boolean;
+  at: string;
   status: HistoryStatus;
 };
 
@@ -53,6 +61,7 @@ export function ResultCard({
   extra?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const spelling = useAccount()?.settings.spelling ?? "us";
   const panel = useId();
 
   return (
@@ -62,17 +71,41 @@ export function ResultCard({
           Latest result
         </h2>
         <span className="font-mono text-[11px] text-muted-foreground">
-          {latest.source} · {latest.appLabel} · clean-up {LEVEL_LABEL[latest.level]}
+          {latest.source} · {latest.appLabel} · clean-up {LEVEL_LABEL[latest.level]} · {shortDate(new Date(latest.at), spelling)}
         </span>
       </div>
 
       <div className="space-y-4 px-6 py-5">
-        <p className="text-lg leading-relaxed whitespace-pre-wrap text-ink">{latest.final}</p>
+        {latest.translatedFrom ? (
+          <div className="grid gap-4 md:grid-cols-2">
+            <div>
+              <h3 className="wf-eyebrow text-[11px] text-muted-foreground">Original ({latest.translatedFrom})</h3>
+              <p lang={latest.translatedFrom === "Bangla" ? "bn" : undefined} className="mt-1 leading-relaxed text-ink">
+                {latest.raw}
+              </p>
+            </div>
+            <div>
+              <h3 className="wf-eyebrow text-[11px] text-muted-foreground">English</h3>
+              <p className="mt-1 text-lg leading-relaxed whitespace-pre-wrap text-ink">{latest.final}</p>
+            </div>
+          </div>
+        ) : (
+          <p className="text-lg leading-relaxed whitespace-pre-wrap text-ink">{latest.final}</p>
+        )}
+        {latest.translatedFrom && (
+          <p role="status" className={latest.crossMissing.length ? "rounded-xl bg-[#f6e3c6] px-4 py-3 text-sm text-ink" : "text-sm text-success"}>
+            {latest.crossMissing.length
+              ? `Meaning guard: the English is missing ${latest.crossMissing.map((x) => `\u201c${x}\u201d`).join(", ")} from your original. Check it before you send it.`
+              : "Meaning guard: every name, time and number from your original is in the English."}
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge status={latest.status} appLabel={latest.appLabel} />
           {latest.tone !== "off" && <span className="rounded-full bg-sky px-2.5 py-1 text-xs font-medium text-ink ring-1 ring-line">{latest.tone === "casual" ? "Casual tone" : "Polished tone"}</span>}
           {latest.typed && <span className="rounded-full bg-sky px-2.5 py-1 text-xs font-medium text-ink ring-1 ring-line">Typed as keystrokes</span>}
           {latest.sent && <span className="rounded-full bg-success/15 px-2.5 py-1 text-xs font-semibold text-success">Sent</span>}
+          {latest.uk && <span className="rounded-full bg-sky px-2.5 py-1 text-xs font-medium text-ink ring-1 ring-line">UK spelling</span>}
+          {latest.translatedFrom && <span className="rounded-full bg-sky px-2.5 py-1 text-xs font-medium text-ink ring-1 ring-line">Translated from {latest.translatedFrom}</span>}
         </div>
         {latest.corrections.length > 0 && (
           <p className="text-sm text-ink">
@@ -132,7 +165,7 @@ export function ResultCard({
         )}
       </div>
 
-      {open && <ChangesPanel id={panel} raw={latest.raw} final={latest.final} guarded={latest.guarded} dict={latest.dict} snippets={latest.snippets} corrections={latest.corrections} onReinsert={onReinsert} />}
+      {open && <ChangesPanel id={panel} raw={latest.raw} final={latest.final} guarded={latest.guarded} dict={latest.dict} snippets={latest.snippets} corrections={latest.corrections} translatedFrom={latest.translatedFrom} onReinsert={onReinsert} />}
     </Card>
   );
 }

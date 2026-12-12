@@ -12,6 +12,8 @@ export type Clip = {
   /** OUT-08 canned tone variants */
   casual?: string;
   polished?: string;
+  /** CAP-11: the canned English version of a clip in another language */
+  english?: string;
 };
 
 export const CLIPS: Clip[] = [
@@ -133,6 +135,26 @@ export const CLIPS: Clip[] = [
     raw: "okay so a recap of the planning call, um, we went through the roadmap for the next quarter, the main themes are onboarding, the billing portal and team admin, uh, and we agreed to ship the onboarding changes first",
     light: "Okay, a recap of the planning call. We went through the roadmap for the next quarter. The main themes are onboarding, the billing portal and team admin, and we agreed to ship the onboarding changes first.",
     standard: "A recap of the planning call: we went through the roadmap for the next quarter. The main themes are onboarding, the billing portal and team admin. We agreed to ship the onboarding changes first.",
+  },
+  {
+    // step 15, CAP-10: Bangla script with a name, a time and a number
+    id: "bangla",
+    label: "Bangla message",
+    durationMs: 5200,
+    raw: "Mehnaz, আজ বিকেল 4টায় রিভিউ মিটিং। বাজেট 1,200 ডলার, Rafi নোট পাঠাবে।",
+    light: "Mehnaz, আজ বিকেল 4টায় রিভিউ মিটিং। বাজেট 1,200 ডলার, Rafi নোট পাঠাবে।",
+    standard: "Mehnaz, আজ বিকেল 4টায় রিভিউ মিটিং। বাজেট 1,200 ডলার, Rafi নোট পাঠাবে।",
+    english: "Mehnaz, the review meeting is today at 4 pm. The budget is 1,200 dollars, and Rafi will send the notes.",
+  },
+  {
+    // step 15, CAP-11: Bangla and English mixed, in Latin script
+    id: "mixed",
+    label: "Mixed Bangla and English",
+    durationMs: 3900,
+    raw: "kal meeting ta 3 pm e rakho, and Rafi ke invite koro",
+    light: "Kal meeting ta 3 pm e rakho, and Rafi ke invite koro.",
+    standard: "Kal meeting ta 3 pm e rakho, and Rafi ke invite koro.",
+    english: "Set the meeting for 3 pm tomorrow, and invite Rafi.",
   },
   {
     id: "short",

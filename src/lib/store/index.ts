@@ -44,6 +44,8 @@ export type HistoryEntry = {
   dict?: Replacement[];
   /** DIC-03: snippets that expanded */
   snippets?: { cue: string; text: string }[];
+  /** CAP-11: translated from another language; raw holds the original */
+  translatedFrom?: string;
   /** OUT-06: self-corrections kept as intended */
   corrections?: { from: string; to: string }[];
   /** INT-02, INT-03: "Posted to #eng" or "Created TIN-105", with a link */
@@ -91,6 +93,10 @@ export type Settings = {
   training: boolean;
   /** PRV-04: app ids where WhisperFlow never records, reads context or inserts */
   neverListen: string[];
+  /** SET-05: US or UK English, for spelling and dates */
+  spelling: "us" | "uk";
+  /** CAP-10, CAP-11: translate other languages to English, off by default */
+  translate: boolean;
   /** CAP-06: days audio is kept on this device */
   audioDays: 1 | 7 | 30;
   /** ONB-06: the VS Code or Cursor extension that gives Prompt Mode the open file */
@@ -126,6 +132,8 @@ export type AccountState = {
   audioClearedAt: string | null;
   /** PRV-09 */
   devices: Device[];
+  /** DIC-02: "old to new" pairs the user said No to, so they aren't offered again */
+  learnDismissed: string[];
   /** step 14: the mock team chat and issue tracker */
   integrations: Integrations;
   /** step 8: the team this account belongs to (pro@ owns "Tinroof"), null for none */
@@ -209,6 +217,8 @@ export function seedAccount(email: string): AccountState {
       // pro@ already has the extension; demo@ adds it in onboarding
       ideExtension: a.plan === "pro",
       audioDays: 7,
+      spelling: "us",
+      translate: false,
       rules: { chat: { ...DEFAULT_RULE }, email: { ...DEFAULT_RULE }, code: { ...DEFAULT_RULE }, ai: { ...DEFAULT_RULE }, terminal: { ...DEFAULT_RULE }, page: { ...DEFAULT_RULE } },
     },
     snippets: SEED_SNIPPETS.map((x, i) => ({ ...x, id: `snip-${i + 1}` })),
@@ -224,6 +234,7 @@ export function seedAccount(email: string): AccountState {
     usage: seedUsage(history, seededNow, a.plan === "free" ? 1200 : 0),
     team: a.role === "owner" ? seedTeam(seededNow) : null,
     audioClearedAt: null,
+    learnDismissed: [],
     devices: seedDevices(seededNow, a.plan === "pro" ? "Berlin" : "Dhaka"),
     // connected for pro@, not yet for demo@
     integrations: seedIntegrations(seededNow, a.plan === "pro"),

@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { field, Panel, saved } from "@/components/settings/parts";
 import { Button } from "@/components/ui/button";
+import { PasteList } from "@/components/settings/paste-list";
 import type { Term } from "@/lib/mock/settings";
 import { useAccount, useAppStore } from "@/lib/store";
 
@@ -90,11 +91,18 @@ function TermForm({
   );
 }
 
+const PAGE = 50;
+
 export function DictionaryPanel() {
   const account = useAccount();
   const setDictionary = useAppStore((s) => s.setDictionary);
   const [editing, setEditing] = useState<string | null>(null);
   const terms = account!.dictionary;
+  // ONB-07: big lists show 50 at a time
+  const [page, setPage] = useState(0);
+  const pages = Math.max(1, Math.ceil(terms.length / PAGE));
+  const at = Math.min(page, pages - 1);
+  const shown = terms.slice(at * PAGE, at * PAGE + PAGE);
 
   return (
     <Panel
@@ -110,11 +118,15 @@ export function DictionaryPanel() {
           saved(`${t.term} is in your dictionary.`);
         }}
       />
+      <div className="mt-5 border-t border-line pt-5">
+        <PasteList />
+      </div>
       <h3 className="mt-6 text-sm font-medium text-ink">
-        {terms.length} {terms.length === 1 ? "word" : "words"}
+        {terms.length.toLocaleString("en-US")} {terms.length === 1 ? "word" : "words"}
+        {pages > 1 && <span className="font-normal text-muted-foreground"> · page {at + 1} of {pages}</span>}
       </h3>
       <ul className="mt-2 divide-y divide-line">
-        {terms.map((t) =>
+        {shown.map((t) =>
           editing === t.id ? (
             <li key={t.id} className="py-3">
               <TermForm
@@ -156,6 +168,19 @@ export function DictionaryPanel() {
           )
         )}
       </ul>
+      {pages > 1 && (
+        <nav aria-label="Dictionary pages" className="mt-3 flex flex-wrap items-center gap-3">
+          <Button type="button" variant="quiet" className="h-11 px-4" disabled={at === 0} onClick={() => setPage(at - 1)}>
+            Previous 50
+          </Button>
+          <Button type="button" variant="quiet" className="h-11 px-4" disabled={at >= pages - 1} onClick={() => setPage(at + 1)}>
+            Next 50
+          </Button>
+          <span className="text-sm text-muted-foreground">
+            {at * PAGE + 1} to {Math.min(terms.length, at * PAGE + PAGE)} of {terms.length.toLocaleString("en-US")}
+          </span>
+        </nav>
+      )}
       {/* TEM-04: the team's shared terms, read-only here; they're edited on Team */}
       {account!.team && account!.team.terms.length > 0 && (
         <div className="mt-6 border-t border-line pt-5">

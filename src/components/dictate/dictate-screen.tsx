@@ -28,6 +28,7 @@ import Link from "next/link";
 import { prepare, SendFlow, type Pending } from "@/components/integrations/send-flow";
 import { SendToMenu } from "@/components/integrations/send-to-menu";
 import { parseCommand, type Command } from "@/lib/integrations";
+import { detectLanguage } from "@/lib/language";
 import { cn } from "@/lib/utils";
 
 // Dictate (build step 2): CAP-01 hold to record, CAP-03 overlay, CAP-04 cancel, CAP-09 silence filter,
@@ -137,6 +138,8 @@ export function DictateScreen() {
   const [cmdClipId, setCmdClipId] = useState(COMMAND_CLIPS[0].id);
   const [cmdPhase, setCmdPhase] = useState<"idle" | "recording" | "processing">("idle");
   const [pending, setPending] = useState<Pending | null>(null);
+  // CAP-10: the last clip was in another language and translation is off
+  const [langBlock, setLangBlock] = useState<string | null>(null);
   const cmd = useRef<{ holding: boolean; at: number; selection: string }>({ holding: false, at: 0, selection: "" });
   const typedRef = useRef(false);
   const sendRef = useRef(false);
@@ -230,8 +233,17 @@ export function DictateScreen() {
   /** Finish a dictation: clean-up, guard, silence filter, insert or keep, history. */
   const finish = useCallback(
     (clip: Clip, mode: "dictation" | "file") => {
-      const { level, app, dictionary, snippets, teamShared, rule } = live.current;
-      const r = processClip(clip, level, dictionary, snippets, teamShared, rule.tone);
+      const { level, app, dictionary, snippets, teamShared, rule, settings: st } = live.current;
+      // CAP-10: speech in another language isn't inserted unless translation is on; nothing is saved
+      const lang = detectLanguage(clip.raw);
+      if (lang.other && !st.translate) {
+        setLangBlock(lang.label);
+        setDoneText("Not inserted");
+        show("done", `This sounded like ${lang.label}. WhisperFlow writes English for now. Turn on translation in Settings.`, 2600);
+        return;
+      }
+      setLangBlock(null);
+      const r = processClip(clip, level, dictionary, snippets, teamShared, rule.tone, { translate: st.translate, uk: st.spelling === "uk" });
       // INS-06: Shift was held on release; CAP-08: the 5 minute limit stopped it
       const wantSend = sendRef.current && mode === "dictation" && SEND_APPS.includes(app);
       sendRef.current = false;
@@ -261,6 +273,7 @@ export function DictateScreen() {
         dict: r.dict,
         snippets: r.snippets,
         corrections: r.corrections,
+        translatedFrom: r.translated ? lang.label : undefined,
       });
       const appLabel = mode === "file" ? "File upload" : targetLabel(app);
       setPromptResult(null);
@@ -281,6 +294,10 @@ export function DictateScreen() {
         tone: r.tone,
         typed,
         sent: !!target && wantSend,
+        translatedFrom: r.translated ? lang.label : null,
+        crossMissing: r.crossMissing,
+        uk: r.uk,
+        at: now().toISOString(),
         status,
       });
       const limitNote = atLimit ? "Stopped at the 5 minute limit. Nothing was cut. " : "";
@@ -832,6 +849,15 @@ export function DictateScreen() {
           </fieldset>
 
           {landing && atLimit && <SoftLanding />}
+          {langBlock && (
+            <div role="alert" className="rounded-xl bg-[#f6e3c6] px-4 py-3 text-sm text-ink ring-1 ring-amber/40">
+              This sounded like {langBlock}. WhisperFlow writes English for now. Turn on translation in{" "}
+              <Link href="/settings#app" className="m-link font-medium">
+                Settings
+              </Link>
+              . Nothing was inserted or saved.
+            </div>
+          )}
           {blocked && (
             <p role="status" className="rounded-xl bg-[#f6e3c6] px-4 py-3 text-sm font-medium text-ink ring-1 ring-amber/40">
               {neverListen

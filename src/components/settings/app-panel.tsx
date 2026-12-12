@@ -47,6 +47,38 @@ export function AppPanel() {
             checked={b.menuBar}
             onChange={set("menuBar", "Show in menu bar")}
           />
+          {/* CAP-10, CAP-11 */}
+          <Switch
+            label="Translate other languages to English"
+            note="Off by default. When it's off, WhisperFlow doesn't insert speech in another language. When it's on, you get English with your original next to it."
+            checked={account!.settings.translate}
+            onChange={(on) => {
+              updateSettings(() => ({ translate: on }));
+              saved(`Translation: ${on ? "on" : "off"}.`);
+            }}
+          />
+          {/* SET-05 */}
+          <div className="flex flex-wrap items-center justify-between gap-4 py-4">
+            <div>
+              <label htmlFor="spelling" className="font-medium text-ink">
+                English spelling
+              </label>
+              <p className="mt-1 text-sm text-muted-foreground">Spelling and dates in results and History: color or colour, Dec 12 or 12 Dec.</p>
+            </div>
+            <select
+              id="spelling"
+              value={account!.settings.spelling}
+              onChange={(e) => {
+                const v = e.target.value as "us" | "uk";
+                updateSettings(() => ({ spelling: v }));
+                saved(v === "uk" ? "UK English." : "US English.");
+              }}
+              className="h-11 rounded-lg border border-[var(--line-strong)] bg-[#fbfdff] px-3 text-ink"
+            >
+              <option value="us">US English</option>
+              <option value="uk">UK English</option>
+            </select>
+          </div>
         </div>
       </Panel>
       {/* ONB-03: re-run as a health check */}

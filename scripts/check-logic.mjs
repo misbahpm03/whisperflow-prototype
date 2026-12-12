@@ -31,6 +31,9 @@ import { applyFormatting } from "../src/lib/formatting.ts";
 import { applyCorrections } from "../src/lib/corrections.ts";
 import { nextTicketId, parseCommand, ticketFromText } from "../src/lib/integrations.ts";
 import { COMMAND_CLIPS } from "../src/lib/mock/clips.ts";
+import { pairKey, parseTermList, replacedPhrase } from "../src/lib/learn.ts";
+import { shortDate, toUK } from "../src/lib/spelling.ts";
+import { crossGuard, detectLanguage } from "../src/lib/language.ts";
 import { comboFromEvent, hotkeyProblem, matchesHotkey } from "../src/lib/hotkeys.ts";
 
 const clip = (id) => CLIPS.find((c) => c.id === id);
@@ -426,6 +429,47 @@ assert.equal(matchesHotkey({ code: "KeyD", altKey: false, shiftKey: true, ctrlKe
   assert.equal(`${lt.title} ${lt.description}`.replace(/\s+/g, " "), long, "nothing added, nothing lost");
   assert.equal(ticketFromText("Just one line without a full stop").description, "");
   assert.equal(nextTicketId(["TIN-101", "TIN-104", "TIN-102"]), "TIN-105");
+}
+
+// learn from fixes, spelling, language, term lists (DIC-02, SET-05, CAP-10, CAP-11, ONB-07)
+{
+  assert.deepEqual(replacedPhrase("Run cube cuttle get pods on staging.", "Run kubectl get pods on staging."), { from: "cube cuttle", to: "kubectl" });
+  assert.deepEqual(replacedPhrase("Ask Priya about it.", "Ask Prya about it."), { from: "Priya", to: "Prya" });
+  assert.equal(replacedPhrase("Same text.", "Same text."), null);
+  assert.equal(replacedPhrase("One two three four five six.", "Seven eight nine ten eleven twelve."), null, "a rewrite isn't a word fix");
+  assert.equal(pairKey({ from: "Cube Cuttle", to: "kubectl" }), "cube cuttle\u2192kubectl");
+
+  assert.equal(toUK("The color of the center is gray.").text, "The colour of the centre is grey.");
+  assert.equal(toUK("Color it. We canceled the license.").text, "Colour it. We cancelled the licence.");
+  assert.equal(toUK("Set `color: gray` in the file.").text, "Set `color: gray` in the file.", "code in backticks stays");
+  assert.equal(toUK("Meet at Center Street.").text, "Meet at Center Street.", "names stay");
+  assert.equal(toUK("Hey team, the staging build is green.").changed, 0);
+  assert.equal(shortDate(new Date(2026, 11, 12), "us"), "Dec 12");
+  assert.equal(shortDate(new Date(2026, 11, 12), "uk"), "12 Dec");
+
+  const bn = CLIPS.find((c) => c.id === "bangla");
+  const mx = CLIPS.find((c) => c.id === "mixed");
+  assert.deepEqual(detectLanguage(bn.raw), { other: true, label: "Bangla" });
+  assert.equal(detectLanguage(mx.raw).other, true, "mixed Latin-script Bangla is detected");
+  for (const c of CLIPS.filter((c) => !["bangla", "mixed", "silent"].includes(c.id))) assert.equal(detectLanguage(c.raw).other, false, `${c.id} is English`);
+  assert.equal(detectLanguage("the bullet point is wrong").other, false);
+  const t = processClip(mx, "standard", [], [], undefined, "off", { translate: true });
+  assert.equal(t.final, mx.english);
+  assert.equal(t.translated, true);
+  assert.deepEqual(t.crossMissing, [], "Rafi and 3 pm are kept");
+  assert.deepEqual(crossGuard(bn.raw, "The review meeting is today at 4 pm."), ["Mehnaz", "Rafi", "1,200"], "missing names and numbers are found");
+  assert.equal(processClip(bn, "standard", [], [], undefined, "off", { translate: true }).crossMissing.length, 0);
+  const uk = processClip({ raw: "pick a color", light: "Pick a color.", standard: "Pick a color." }, "standard", [], [], undefined, "off", { uk: true });
+  assert.equal(uk.final, "Pick a colour.");
+  assert.equal(processClip(CLIPS[0], "standard").final, CLIPS[0].standard, "defaults unchanged");
+
+  assert.deepEqual(parseTermList("iOS, ios\nKubectl,\n\n  Figma , Postgres", ["Postgres"]), { add: ["iOS", "Kubectl", "Figma"], skipped: 2 });
+  const big = Array.from({ length: 1500 }, (_, i) => `term${i % 1200}`).join("\n");
+  const t0 = performance.now();
+  const r = parseTermList(big, []);
+  assert.equal(r.add.length, 1200);
+  assert.equal(r.skipped, 300);
+  assert.ok(performance.now() - t0 < 200, "1,500 lines parse fast");
 }
 
 console.log("check-logic: all passed");

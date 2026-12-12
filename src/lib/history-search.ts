@@ -38,19 +38,20 @@ export function filterHistory(entries: HistoryEntry[], f: Filters, now = new Dat
 }
 
 /** "Today", "Yesterday", then a date like "Tue 3 Dec". */
-export function dayLabel(iso: string, now = new Date()) {
+/** SET-05: UK gives "Mon 8 Dec", US gives "Mon, Dec 8". */
+export function dayLabel(iso: string, now = new Date(), spelling: "us" | "uk" = "uk") {
   const d = startOfDay(new Date(iso)).getTime();
   const t = startOfDay(now).getTime();
   if (d === t) return "Today";
   if (d === t - 864e5) return "Yesterday";
-  return new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  return new Date(iso).toLocaleDateString(spelling === "us" ? "en-US" : "en-GB", { weekday: "short", day: "numeric", month: "short" });
 }
 
 /** Newest first, in groups of one day. */
-export function groupByDay(entries: HistoryEntry[], now = new Date()) {
+export function groupByDay(entries: HistoryEntry[], now = new Date(), spelling: "us" | "uk" = "uk") {
   const groups: { label: string; entries: HistoryEntry[] }[] = [];
   for (const h of [...entries].sort((a, b) => b.at.localeCompare(a.at))) {
-    const label = dayLabel(h.at, now);
+    const label = dayLabel(h.at, now, spelling);
     const last = groups[groups.length - 1];
     if (last?.label === label) last.entries.push(h);
     else groups.push({ label, entries: [h] });

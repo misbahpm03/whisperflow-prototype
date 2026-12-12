@@ -22,7 +22,7 @@ The scope numbers the stretch batches 9 to 19. This list numbers them 11 to 21, 
 | 12 | Stretch B: Smart output, insertion and reliability | OUT-05, OUT-06, OUT-08, INS-02, INS-05, INS-06, CAP-08 | Done |
 | 13 | Stretch A: Prompt and Command Mode extras | CMD-04, CMD-05, CMD-06, CMD-07, CMD-08, INS-07 | Not started |
 | 14 | Stretch H: Integrations | INT-02, INT-03 | Done (built before step 13; see the note) |
-| 15 | Stretch C: Personalization and language | DIC-02, SET-05, HIS-05, CAP-10, CAP-11, ONB-07 | Not started |
+| 15 | Stretch C: Personalization and language | DIC-02, SET-05, HIS-05, CAP-10, CAP-11, ONB-07 | Done |
 | 16 | Stretch F: Plan changes | BIL-07, BIL-11, BIL-12, LIM-06 | Not started |
 | 17 | Stretch J: Admin extras | ADM-03, ADM-05 | Not started |
 | 18 | Stretch I: Accessibility extras | ACC-02, ACC-03 | Not started |
@@ -208,3 +208,16 @@ Note: step 13 (Command Mode extras, including the CMD-08 confirm card) is not bu
 - Not connected: "Connect Team chat first" (or Issue tracker) with a link to /integrations. Esc or Cancel sends nothing.
 - History: each post or ticket adds "Posted to #eng" or "Created TIN-105" to the entry it came from, linked to the message or ticket.
 - `npm run check:logic` covers command parsing, the ticket title and description (nothing added or lost) and the next ticket id.
+
+### Step 15: Stretch C, personalization and language (done)
+
+Done: DIC-02, SET-05, HIS-05, CAP-10, CAP-11, ONB-07.
+
+- Learn from my fixes (DIC-02), `src/lib/learn.ts`: History entries have Edit (inline). When a save replaces one word or a phrase of up to three words ("cube cuttle" to "kubectl"), the row asks "Add kubectl to your dictionary?" with the old words as the sounds-like hint. Yes adds it to the same dictionary as Settings; No remembers the pair so it isn't offered again.
+- English spelling (SET-05), `src/lib/spelling.ts`: US or UK English on Settings, App. About 35 US to UK pairs (color, organize, center, license, canceled and more) are applied as the last pipeline step, after the meaning guard; words in backticks and names stay. Dates follow it: "Dec 12" or "12 Dec" on results, and the day headings in History. Results show "UK spelling".
+- Play audio (HIS-05): History rows that still have audio (the step 11 retention) have Play, Pause or Resume, and Stop, with a progress line and "Sample playback, read by your browser". The browser reads the raw text with speechSynthesis; without it, a clear message shows. Rows without audio have no Play.
+- Language clips: a Bangla message in Bangla script (a name, a time and a number) and a mixed Bangla and English clip in Latin script, each with a canned English version.
+- Language check (CAP-10), `src/lib/language.ts`: mostly non-Latin letters, or mostly words from a short list of Bangla and Hindi words written in Latin script, counts as another language. "Translate other languages to English" on Settings, App is off by default; then nothing is inserted or saved, and Dictate says "This sounded like Bangla. WhisperFlow writes English for now. Turn on translation in Settings."
+- Mixed language in, English out (CAP-11): with translation on, the English version is used and shown next to the original ("Original" and "English") on the result and in What AI changed. The meaning guard checks across the two: every name, time and number in the original must be in the English, and the result says which are missing if any. History keeps both.
+- Seed your dictionary (ONB-07): "Paste a list" on Settings, Dictionary and as an optional setup step after the editor extension step. Split by line or comma, trimmed, empty lines dropped, duplicates removed case-insensitively (first spelling kept, so iOS stays iOS), known terms skipped, then "Added 12 terms, skipped 3 duplicates". 1,100 pasted lines take about a third of a second; the dictionary shows 50 a page.
+- `npm run check:logic` covers the fix diff, UK spelling (backticks, names), date formats, language detection on every clip, the cross-language guard, and parsing 1,500 lines.
