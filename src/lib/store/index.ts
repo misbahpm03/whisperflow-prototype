@@ -43,6 +43,8 @@ export type HistoryEntry = {
   dict?: Replacement[];
   /** DIC-03: snippets that expanded */
   snippets?: { cue: string; text: string }[];
+  /** OUT-06: self-corrections kept as intended */
+  corrections?: { from: string; to: string }[];
   /** SUP-03: the user sent a "meaning changed" report on it */
   reported?: boolean;
 };
@@ -60,7 +62,7 @@ export type Report = {
 import type { AppRule } from "@/lib/rules";
 export type { AppRule };
 /** SET-04: a rule per target app */
-export const DEFAULT_RULE: AppRule = { mode: "dictation", level: "default", off: false };
+export const DEFAULT_RULE: AppRule = { mode: "dictation", level: "default", off: false, tone: "off" };
 
 export type HistoryStatus = "inserted" | "not inserted" | "needs retry" | "retrying" | "offline" | "retried";
 
@@ -202,14 +204,14 @@ export function seedAccount(email: string): AccountState {
       // pro@ already has the extension; demo@ adds it in onboarding
       ideExtension: a.plan === "pro",
       audioDays: 7,
-      rules: { chat: { ...DEFAULT_RULE }, email: { ...DEFAULT_RULE }, code: { ...DEFAULT_RULE }, ai: { ...DEFAULT_RULE }, page: { ...DEFAULT_RULE } },
+      rules: { chat: { ...DEFAULT_RULE }, email: { ...DEFAULT_RULE }, code: { ...DEFAULT_RULE }, ai: { ...DEFAULT_RULE }, terminal: { ...DEFAULT_RULE }, page: { ...DEFAULT_RULE } },
     },
     snippets: SEED_SNIPPETS.map((x, i) => ({ ...x, id: `snip-${i + 1}` })),
     reports: [],
     dictionary: SEED_TERMS.map((t, i) => ({ ...t, id: `term-${i + 1}` })),
     overlay: null,
     history,
-    dictate: { fields: emptyFields(), cursor: { chat: true, email: false, code: false, ai: false, page: false }, lastCursor: "chat" },
+    dictate: { fields: emptyFields(), cursor: { chat: true, email: false, code: false, ai: false, terminal: false, page: false }, lastCursor: "chat" },
     // demo@ is Free with the trial unused; pro@ is on Pro, billed annually, first paid 20 days ago
     billing: a.plan === "pro" ? seedPro(new Date()) : { ...FREE },
     onboardingDone: false,
@@ -381,7 +383,13 @@ export const useAppStore = create<Store>()(
                   behaviour: { ...seed.settings.behaviour, ...saved.settings?.behaviour },
                   rules: { ...seed.settings.rules, ...saved.settings?.rules },
                 },
-                dictate: { ...seed.dictate, ...saved.dictate },
+                // a save from before the Terminal target (step 12) gets its empty field
+                dictate: {
+                  ...seed.dictate,
+                  ...saved.dictate,
+                  fields: { ...seed.dictate.fields, ...saved.dictate?.fields },
+                  cursor: { ...seed.dictate.cursor, ...saved.dictate?.cursor },
+                },
                 billing: { ...seed.billing, ...saved.billing },
                 // a team saved before step 10 has no subscription or shared snippets: start it from the seed
                 team: saved.team === undefined ? seed.team : saved.team && !saved.team.sub ? seed.team : saved.team,

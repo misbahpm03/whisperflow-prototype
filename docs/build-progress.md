@@ -19,7 +19,7 @@ The scope numbers the stretch batches 9 to 19. This list numbers them 11 to 21, 
 | 9 | Finish † items, part 1 | CAP-02, SUP-03, HIS-04, ONB-06, SET-04, DIC-03 | Done |
 | 10 | Finish † items, part 2 | BIL-04, BIL-10, TEM-04, TEM-05 | Done |
 | 11 | Stretch D: Privacy center | PRV-02, PRV-05, PRV-07, PRV-08, PRV-09, CAP-06 | Done |
-| 12 | Stretch B: Smart output, insertion and reliability | OUT-05, OUT-06, OUT-08, INS-02, INS-05, INS-06, CAP-08 | Not started |
+| 12 | Stretch B: Smart output, insertion and reliability | OUT-05, OUT-06, OUT-08, INS-02, INS-05, INS-06, CAP-08 | Done |
 | 13 | Stretch A: Prompt and Command Mode extras | CMD-04, CMD-05, CMD-06, CMD-07, CMD-08, INS-07 | Not started |
 | 14 | Stretch H: Integrations | INT-02, INT-03 | Not started |
 | 15 | Stretch C: Personalization and language | DIC-02, SET-05, HIS-05, CAP-10, CAP-11, ONB-07 | Not started |
@@ -178,3 +178,18 @@ Done: PRV-02, PRV-05, PRV-07, PRV-08, PRV-09, CAP-06. The Privacy center is at /
 - Export and delete (PRV-07): real Markdown and CSV downloads built from the store (date, app, mode, words, final text) with a dated file name. Delete my account asks you to type DELETE, says server data goes within 30 days and local data now, then signs out with a toast on /login; the demo account comes back seeded on the next sign-in.
 - Signed-in devices (PRV-09): this browser (marked "This device", not removable here), a work laptop and a phone with city and last active. Sign out one, or all others with a confirm.
 - `npm run check:logic` covers the audio rule and the Markdown and CSV export.
+
+### Step 12: Stretch B, smart output, insertion and reliability (done)
+
+Done: OUT-05, OUT-06, OUT-08, INS-02, INS-05, INS-06, CAP-08.
+
+- New clips: Spoken formatting, Self-correction, Message for the terminal and Long recap (4 min 40 s). Chat has a canned casual variant and Email a canned polished one.
+- Spoken formatting (OUT-05), `src/lib/formatting.ts`: "new line", "new paragraph", "bullet" and "number one, number two" become line breaks, paragraphs and lists, with clean-up on. "bullet" is a command only at the start of a line or inside a list it started, and never in "bullet point", so "the bullet point is wrong" stays as words. The commands show as removed in the diff.
+- Self-corrections (OUT-06), `src/lib/corrections.ts`: "no wait" and "I mean" between commas always correct; "sorry" and "actually" only when the new word is the same kind (a day, a number, a name) or repeats a word, so an apology stays. The result and the diff say "Corrected: Tuesday to Thursday". The meaning guard checks against your words with your own corrections applied, so it never restores Tuesday. The guard also now matches a word followed by a colon ("today:").
+- Per-app tone (OUT-08): a Tone select per app on Settings, Rules (Off by default, Casual, Polished). With tone on, the clip's canned variant is used when it has one, the guard still checks it, and the result says "Casual tone" or "Polished tone". With tone off, results are exactly as before.
+- Terminal and typing fallback (INS-02): a sixth target, Terminal, in the ink colour with a caret only while focused. Text is typed in quickly as keystrokes, and a two-line prompt arrives as one message. Chat has a "Blocks paste" demo switch that falls back to typing. Both say "Typed as keystrokes". Prompt Mode also works in Terminal.
+- Password fields (INS-05): Email has an "Account password" field. With the cursor there, a dictation or paste-last is blocked with "WhisperFlow never types into password fields" and a link to a new help guide, and the dictation is saved to History as not inserted.
+- Auto-send (INS-06): holding Shift on release (button, Space or Enter, or the hotkey) inserts, then sends. Chat and AI chat show a sent message; Terminal shows the agent's reply. The pill says "Sent". Without Shift nothing is sent.
+- Long dictations (CAP-08): at 4:30 the pill shows "30 seconds left" with a toast; at 5:00 recording stops by itself, keeps everything and says "Stopped at the 5 minute limit. Nothing was cut." A "Demo: speed up time" switch runs the timer 20 times faster. Hands-free follows the same cap.
+- Fixed while testing: the app shell moved focus to the page heading on every account update, so clicking or tabbing into a mock field lost focus. It now moves focus only on a route change.
+- `npm run check:logic` covers formatting, the bullet edge cases, corrections and the guard, tone, the terminal clip, and that the earlier clips have no commands or corrections.

@@ -53,15 +53,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setFlash(null);
   }, [hydrated, account, flash, setFlash]);
 
-  // after a route change, focus moves to the new page's h1 (the first load keeps the skip link first)
+  // after a route change, focus moves to the new page's h1 (the first load keeps the skip link first).
+  // Only a route change: an account update (a click in a mock field) must not pull focus away.
+  const signedIn = !!account;
   useEffect(() => {
-    if (!hydrated || !account) return;
+    if (!hydrated || !signedIn) return;
     if (firstPath.current) return void (firstPath.current = false);
     const h1 = document.querySelector<HTMLElement>("main h1");
     if (!h1) return;
     h1.tabIndex = -1;
     h1.focus({ preventScroll: false });
-  }, [pathname, hydrated, account]);
+  }, [pathname, hydrated, signedIn]);
 
   // until the store has read localStorage the server and the first client render show the same empty frame
   if (!hydrated || !account) {

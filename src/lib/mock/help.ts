@@ -83,6 +83,17 @@ export const HELP_GUIDES: HelpGuide[] = [
     ],
     refs: ["BIL-02", "BIL-05"],
   },
+  {
+    slug: "password-fields",
+    title: "Why WhisperFlow won't type into password fields",
+    summary: "A dictation never lands in a password box, so a spoken password can't end up somewhere it shouldn't.",
+    steps: [
+      "Click the text field you want instead, such as the message or email body.",
+      "Your dictation is already saved in History. Open History and choose Insert or Copy.",
+      "To type a password, use your password manager or the keyboard. WhisperFlow stays out of those fields.",
+    ],
+    refs: ["INS-05"],
+  },
 ];
 
 export type HelpSlug = (typeof HELP_GUIDES)[number]["slug"];

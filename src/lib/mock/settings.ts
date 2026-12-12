@@ -25,7 +25,7 @@ export const SEED_TERMS: Omit<Term, "id">[] = [
   { term: "Figma", soundsLike: "" },
 ];
 
-/** Apps the never-listen list can hold: the two seeded ones and the four mock target apps. */
+/** Apps the never-listen list can hold: the two seeded ones and the five mock target apps. */
 export const LISTEN_APPS: { id: string; label: string }[] = [
   { id: "password-manager", label: "Password manager" },
   { id: "banking", label: "Banking app" },
@@ -33,6 +33,7 @@ export const LISTEN_APPS: { id: string; label: string }[] = [
   { id: "email", label: "Email" },
   { id: "code", label: "Code editor" },
   { id: "ai", label: "AI chat" },
+  { id: "terminal", label: "Terminal" },
 ];
 
 export const SEED_NEVER_LISTEN = ["password-manager", "banking"];

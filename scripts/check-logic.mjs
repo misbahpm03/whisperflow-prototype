@@ -27,6 +27,8 @@ import { effectiveRule, ruleLine } from "../src/lib/rules.ts";
 import { addTeamBilling, invoices, newTeamSub, nextTeamInvoice, prorate, seatAdded, seatRemoved, taxIdProblem, teamStatus } from "../src/lib/billing.ts";
 import { leaveProblem, removeProblem, seats as seatCount, teamExtras } from "../src/lib/team.ts";
 import { toCsv, toMarkdown, exportName } from "../src/lib/export.ts";
+import { applyFormatting } from "../src/lib/formatting.ts";
+import { applyCorrections } from "../src/lib/corrections.ts";
 import { comboFromEvent, hotkeyProblem, matchesHotkey } from "../src/lib/hotkeys.ts";
 
 const clip = (id) => CLIPS.find((c) => c.id === id);
@@ -269,10 +271,12 @@ assert.equal(matchesHotkey({ code: "KeyD", altKey: false, shiftKey: true, ctrlKe
   assert.equal(effectiveRule(rules, "email", "standard").level, "light");
   assert.equal(effectiveRule(rules, "page", "standard").level, "standard", "no rule: the default");
   assert.equal(effectiveRule(rules, "code", "light").prompt, true);
-  assert.equal(effectiveRule(rules, "chat", "light").prompt, false, "Prompt only for Code editor and AI chat");
+  assert.equal(effectiveRule(rules, "chat", "light").prompt, false, "Prompt only for Code editor, AI chat and Terminal");
   assert.equal(ruleLine(rules, "email", "Email", "standard"), "Rule for Email: Light clean-up");
   assert.equal(ruleLine(rules, "ai", "AI chat", "standard"), "Rule for AI chat: dictation off");
   assert.equal(ruleLine(rules, "page", "In this page", "standard"), null);
+  assert.equal(ruleLine({ chat: { mode: "dictation", level: "default", off: false, tone: "casual" } }, "chat", "Chat", "standard"), "Rule for Chat: Casual tone");
+  assert.equal(effectiveRule({}, "chat", "standard").tone, "off", "tone is off by default");
 }
 
 // billing portal (BIL-04)
@@ -356,6 +360,51 @@ assert.equal(matchesHotkey({ code: "KeyD", altKey: false, shiftKey: true, ctrlKe
   assert.ok(csv.includes('"He said ""hi"", then\nleft"'), "quotes doubled, line break kept inside quotes");
   assert.ok(toMarkdown(rows).startsWith("# WhisperFlow history\n\n1 entry"));
   assert.equal(exportName("csv", t), "whisperflow-history-2026-12-12.csv");
+}
+
+// spoken formatting and self-corrections (OUT-05, OUT-06), tone (OUT-08)
+{
+  const fmt = CLIPS.find((c) => c.id === "formatting");
+  const f = processClip(fmt, "standard");
+  assert.equal(f.final, "Okay, the plan for today:\n- Fix the login bug\n- Review the pricing page\n\nAnd that's it.");
+  assert.deepEqual(f.commands, ["new paragraph", "new line", "bullet", "bullet"]);
+  assert.equal(processClip(fmt, "off").final, fmt.raw, "Off keeps your words as heard");
+  assert.equal(applyFormatting("the bullet point is wrong").text, "the bullet point is wrong", "bullet in normal speech stays");
+  assert.equal(applyFormatting("check the bullet list new line thanks").text, "Check the bullet list\nThanks", "bullet not at the start of an item stays");
+  assert.equal(applyFormatting("Bullet points are great").text, "Bullet points are great");
+  assert.equal(applyFormatting("steps new line number one open the app number two sign in").text, "Steps\n1. Open the app\n2. Sign in");
+  assert.equal(applyFormatting("our number one priority is speed").text, "our number one priority is speed");
+
+  const cor = CLIPS.find((c) => c.id === "correction");
+  const c = processClip(cor, "standard");
+  assert.equal(c.final, "Let's meet Thursday at 3 pm.");
+  assert.deepEqual(c.corrections, [{ from: "Tuesday", to: "Thursday" }]);
+  assert.equal(c.guard.kept.length, 0, "the guard treats the corrected word as intended and doesn't restore Tuesday");
+  assert.ok(!c.final.includes("Tuesday"));
+  assert.equal(applyCorrections("I'm late, sorry, traffic was bad").corrections.length, 0, "sorry as an apology stays");
+  assert.equal(applyCorrections("send it at 2, sorry, at 3").text, "send it at 3");
+  assert.equal(applyCorrections("it costs $40, I mean, $50").text, "it costs $50");
+  assert.equal(applyCorrections("Actually, it works").corrections.length, 0);
+
+  const chat = CLIPS.find((x) => x.id === "chat");
+  const email = CLIPS.find((x) => x.id === "email");
+  assert.equal(processClip(chat, "standard", [], [], undefined, "casual").tone, "casual");
+  assert.equal(processClip(chat, "standard", [], [], undefined, "casual").final, chat.casual);
+  assert.equal(processClip(email, "standard", [], [], undefined, "polished").final, email.polished, "the guard passes the polished email");
+  assert.equal(processClip(email, "standard", [], [], undefined, "casual").tone, "off", "no casual variant for email: unchanged");
+  assert.equal(processClip(chat, "off", [], [], undefined, "casual").final, chat.raw, "tone needs clean-up on");
+
+  // the earlier clips give the same results as before
+  const NEW = ["formatting", "correction", "terminal", "long"];
+  for (const x of CLIPS.filter((x) => !NEW.includes(x.id))) {
+    for (const lv of ["light", "standard"]) {
+      const text = lv === "light" ? x.light : x.standard;
+      assert.equal(applyFormatting(text).commands.length, 0, `${x.id} has no formatting commands`);
+      assert.equal(applyCorrections(text).corrections.length, 0, `${x.id} has no corrections`);
+    }
+  }
+  const t = processClip(CLIPS.find((x) => x.id === "terminal"), "standard");
+  assert.equal(t.final, "Run the test suite for the auth module\nAnd if anything fails, fix it, but don't touch the session table.");
 }
 
 console.log("check-logic: all passed");

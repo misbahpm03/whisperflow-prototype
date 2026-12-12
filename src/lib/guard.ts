@@ -21,7 +21,7 @@ const DATE_WORD = new RegExp(`\\b(?:${DATE_WORDS.join("|")})\\b`, "gi");
 const FILLERS = /(^|[\s,])(?:um+|uh+|er+m?|hmm+)(?=[\s,.!?]|$),?/gi;
 const PRONOUN_I = /^I(?:'(?:ll|m|ve|d))?$/;
 
-const words = (s: string) => s.toLowerCase().match(/[a-z0-9$'’:.,]+/g)?.map((w) => w.replace(/[.,]+$/, "")) ?? [];
+const words = (s: string) => s.toLowerCase().match(/[a-z0-9$'’:.,]+/g)?.map((w) => w.replace(/[.,:]+$/, "")) ?? [];
 
 /** Sentences of a text: split after . ! ? and at line breaks. */
 export function splitSentences(text: string): string[] {

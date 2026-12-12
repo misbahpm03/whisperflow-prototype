@@ -19,6 +19,7 @@ export function ChangesPanel({
   guarded,
   dict = [],
   snippets = [],
+  corrections = [],
   onReinsert,
   reinsertLabel = "Re-insert",
 }: {
@@ -30,6 +31,8 @@ export function ChangesPanel({
   dict?: Replacement[];
   /** DIC-03: snippet text, marked "Snippet" */
   snippets?: { cue: string; text: string; team?: boolean }[];
+  /** OUT-06 */
+  corrections?: { from: string; to: string }[];
   onReinsert: (text: string) => void;
   reinsertLabel?: string;
 }) {
@@ -61,6 +64,9 @@ export function ChangesPanel({
         {snippets.some((x) => !x.team) && " Text with a dashed outline is a snippet."}
         {teamKeys.size > 0 && " Words in green are from your team."}
       </p>
+      {corrections.length > 0 && (
+        <p className="mt-2 text-sm font-medium text-ink">{corrections.map((c) => `Corrected: ${c.from} to ${c.to}`).join(". ")}</p>
+      )}
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         <div>
           <h3 className="wf-eyebrow text-[11px] text-muted-foreground">What you said</h3>

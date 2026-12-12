@@ -33,6 +33,14 @@ type Props = {
   onCursor: (id: AppId, on: boolean) => void;
   onCopyPage: () => void;
   onClearPage: () => void;
+  /** INS-02: the Chat mock can refuse paste, so text is typed instead */
+  blocksPaste: boolean;
+  onBlocksPaste: (on: boolean) => void;
+  /** INS-05: the simulated cursor is in Email's password field */
+  passwordActive: boolean;
+  onPassword: (on: boolean) => void;
+  /** INS-06: messages sent with Shift, per app */
+  sent: Partial<Record<AppId, string[]>>;
 };
 
 function Caret() {
@@ -46,12 +54,14 @@ function Field({
   active,
   onFocusField,
   className,
+  dark,
 }: {
   id: AppId;
   value: string;
   active: boolean;
   onFocusField: () => void;
   className?: string;
+  dark?: boolean;
 }) {
   const t = TARGETS.find((x) => x.id === id)!;
   return (
@@ -67,24 +77,29 @@ function Field({
       }}
       onFocus={onFocusField}
       className={cn(
-        "min-h-14 cursor-text rounded-lg border bg-[#fbfdff] px-3 py-2.5 text-sm leading-relaxed whitespace-pre-wrap text-ink",
-        active ? "border-amber ring-2 ring-amber/25" : "border-[#14233b33]",
+        "min-h-14 cursor-text rounded-lg border px-3 py-2.5 text-sm leading-relaxed whitespace-pre-wrap",
+        dark ? "bg-[#1b2c47] font-mono text-sky" : "bg-[#fbfdff] text-ink",
+        active ? "border-amber ring-2 ring-amber/25" : dark ? "border-sky/20" : "border-[#14233b33]",
         className
       )}
     >
-      {value ? value : !active && <span className="text-muted-foreground">{t.placeholder}</span>}
+      {dark && <span aria-hidden className="mr-2 text-amber-soft">&gt;</span>}
+      {value ? value : !active && <span className={dark ? "text-sky/60" : "text-muted-foreground"}>{t.placeholder}</span>}
       {active && <Caret />}
     </div>
   );
 }
 
-export function TargetPanel({ app, onApp, fields, cursor, onCursor, onCopyPage, onClearPage }: Props) {
+const SENT_REPLY = "Agent: on it. Running the tests now.";
+
+export function TargetPanel({ app, onApp, fields, cursor, onCursor, onCopyPage, onClearPage, blocksPaste, onBlocksPaste, passwordActive, onPassword, sent }: Props) {
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const current = TARGETS.find((t) => t.id === app)!;
   const active = cursor[app];
-  const field = (id: AppId, className?: string) => (
-    <Field id={id} value={fields[id]} active={cursor[id]} onFocusField={() => onCursor(id, true)} className={className} />
+  const field = (id: AppId, className?: string, dark?: boolean) => (
+    <Field id={id} value={fields[id] ?? ""} active={cursor[id]} onFocusField={() => onCursor(id, true)} className={className} dark={dark} />
   );
+  const mine = (id: AppId) => sent[id] ?? [];
 
   const onTabKey = (e: React.KeyboardEvent, i: number) => {
     const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
@@ -133,7 +148,9 @@ export function TargetPanel({ app, onApp, fields, cursor, onCursor, onCopyPage, 
       >
         <div className="flex min-h-12 flex-wrap items-center justify-between gap-2 bg-[#e3ecf6] px-4 py-1.5">
           <span className="font-mono text-[11px] text-muted-foreground">{current.label}</span>
-          {active ? (
+          {app === "email" && passwordActive ? (
+            <span className="rounded-full bg-[#f6e3c6] px-2.5 py-1 text-xs font-medium text-ink">Cursor in the password field</span>
+          ) : active ? (
             <span className="flex items-center gap-3">
               <span className="text-xs font-medium text-ink">Cursor in the {current.field}</span>
               <button type="button" onClick={() => onCursor(app, false)} className="m-link min-h-11 text-xs text-ink">
@@ -163,7 +180,21 @@ export function TargetPanel({ app, onApp, fields, cursor, onCursor, onCopyPage, 
                   </p>
                 </div>
               ))}
+              {mine("chat").map((m, i) => (
+                <div key={i} className="flex gap-3">
+                  <span className="grid size-8 shrink-0 place-items-center rounded-md bg-amber-soft text-xs font-semibold">You</span>
+                  <p className="whitespace-pre-wrap">
+                    <span className="font-semibold">You</span> <span className="text-xs text-muted-foreground">Sent</span>
+                    <br />
+                    {m}
+                  </p>
+                </div>
+              ))}
               {field("chat", "mt-auto")}
+              <label className="flex min-h-11 w-fit cursor-pointer items-center gap-2 text-xs text-muted-foreground" onClick={(e) => e.stopPropagation()}>
+                <input type="checkbox" checked={blocksPaste} onChange={(e) => onBlocksPaste(e.target.checked)} className="size-4 accent-[var(--wf-amber)]" />
+                Blocks paste (demo): WhisperFlow types the text instead
+              </label>
             </div>
           )}
           {app === "email" && (
@@ -175,6 +206,24 @@ export function TargetPanel({ app, onApp, fields, cursor, onCursor, onCopyPage, 
                 <span className="w-16 text-muted-foreground">Subject</span>Onboarding notes
               </p>
               {field("email", "min-h-40")}
+              {/* INS-05: WhisperFlow never types into a password field */}
+              <div onClick={(e) => e.stopPropagation()} className="flex flex-wrap items-center gap-3 border-t border-line pt-3">
+                <label htmlFor="mock-email-password" className="text-xs text-muted-foreground">
+                  Account password
+                </label>
+                <input
+                  id="mock-email-password"
+                  type="password"
+                  autoComplete="off"
+                  defaultValue="hunter22"
+                  onFocus={() => onPassword(true)}
+                  onClick={() => onPassword(true)}
+                  className={cn(
+                    "h-11 w-48 rounded-lg border bg-[#fbfdff] px-3 text-sm text-ink",
+                    passwordActive ? "border-amber ring-2 ring-amber/25" : "border-[#14233b33]"
+                  )}
+                />
+              </div>
             </div>
           )}
           {app === "code" && (
@@ -199,7 +248,28 @@ export function TargetPanel({ app, onApp, fields, cursor, onCursor, onCopyPage, 
           {app === "ai" && (
             <div className="flex h-full flex-col gap-4">
               <p className="max-w-[85%] rounded-xl bg-[#e3ecf6] px-3 py-2">How can I help with your code today?</p>
+              {mine("ai").map((m, i) => (
+                <p key={i} className="ml-auto max-w-[85%] rounded-xl bg-amber-soft/60 px-3 py-2 whitespace-pre-wrap">
+                  {m}
+                  <span className="mt-1 block text-right text-xs text-muted-foreground">Sent</span>
+                </p>
+              ))}
               {field("ai", "mt-auto")}
+            </div>
+          )}
+          {app === "terminal" && (
+            <div className="space-y-2 rounded-xl bg-ink p-3 font-mono text-[13px] leading-6 text-sky">
+              <p className="text-sky/70">~/tinroof/app · coding agent ready</p>
+              {mine("terminal").map((m, i) => (
+                <div key={i}>
+                  <p className="whitespace-pre-wrap">
+                    <span aria-hidden className="mr-2 text-amber-soft">&gt;</span>
+                    {m}
+                  </p>
+                  <p className="text-[#9fd3b4]">{SENT_REPLY}</p>
+                </div>
+              ))}
+              {field("terminal", undefined, true)}
             </div>
           )}
           {app === "page" && (

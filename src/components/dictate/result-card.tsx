@@ -29,6 +29,11 @@ export type Latest = {
   snippets: { cue: string; text: string; team?: boolean }[];
   /** SUP-03 */
   reported?: boolean;
+  /** OUT-06, OUT-08, INS-02, INS-06 */
+  corrections: { from: string; to: string }[];
+  tone: "off" | "casual" | "polished";
+  typed: boolean;
+  sent: boolean;
   status: HistoryStatus;
 };
 
@@ -60,7 +65,17 @@ export function ResultCard({
 
       <div className="space-y-4 px-6 py-5">
         <p className="text-lg leading-relaxed whitespace-pre-wrap text-ink">{latest.final}</p>
-        <StatusBadge status={latest.status} appLabel={latest.appLabel} />
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge status={latest.status} appLabel={latest.appLabel} />
+          {latest.tone !== "off" && <span className="rounded-full bg-sky px-2.5 py-1 text-xs font-medium text-ink ring-1 ring-line">{latest.tone === "casual" ? "Casual tone" : "Polished tone"}</span>}
+          {latest.typed && <span className="rounded-full bg-sky px-2.5 py-1 text-xs font-medium text-ink ring-1 ring-line">Typed as keystrokes</span>}
+          {latest.sent && <span className="rounded-full bg-success/15 px-2.5 py-1 text-xs font-semibold text-success">Sent</span>}
+        </div>
+        {latest.corrections.length > 0 && (
+          <p className="text-sm text-ink">
+            {latest.corrections.map((c) => `Corrected: ${c.from} to ${c.to}`).join(". ")}. You corrected yourself, so the meaning guard kept your correction.
+          </p>
+        )}
         {latest.kept.length > 0 && (
           <div role="status" className="rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-sm text-ink">
             <p className="font-semibold text-success">Meaning guard kept your original</p>
@@ -113,7 +128,7 @@ export function ResultCard({
         )}
       </div>
 
-      {open && <ChangesPanel id={panel} raw={latest.raw} final={latest.final} guarded={latest.guarded} dict={latest.dict} snippets={latest.snippets} onReinsert={onReinsert} />}
+      {open && <ChangesPanel id={panel} raw={latest.raw} final={latest.final} guarded={latest.guarded} dict={latest.dict} snippets={latest.snippets} corrections={latest.corrections} onReinsert={onReinsert} />}
     </Card>
   );
 }

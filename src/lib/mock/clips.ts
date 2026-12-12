@@ -9,6 +9,9 @@ export type Clip = {
   raw: string;
   light: string;
   standard: string;
+  /** OUT-08 canned tone variants */
+  casual?: string;
+  polished?: string;
 };
 
 export const CLIPS: Clip[] = [
@@ -19,6 +22,8 @@ export const CLIPS: Clip[] = [
     raw: "um, hey team, uh, the staging build is green again, so, um, we can merge the login fix after lunch",
     light: "Hey team, the staging build is green again, so we can merge the login fix after lunch.",
     standard: "Hey team, the staging build is green again, so we can merge the login fix after lunch.",
+    // OUT-08: the canned casual variant, used only when Chat's tone rule is Casual
+    casual: "Hey team, staging's green again, so we can merge the login fix after lunch 🎉",
   },
   {
     id: "email",
@@ -28,6 +33,9 @@ export const CLIPS: Clip[] = [
     light: "Hi Priya, thanks for the notes on the onboarding flow, I'll send the updated mockups tomorrow morning, and let me know if the copy works for you. Thanks, Sam",
     standard:
       "Hi Priya,\n\nThanks for the notes on the onboarding flow. I'll send the updated mockups tomorrow morning. Let me know if the copy works for you.\n\nThanks,\nSam",
+    // OUT-08: the canned polished variant, used only when Email's tone rule is Polished
+    polished:
+      "Hi Priya,\n\nThank you for your notes on the onboarding flow. I will send the updated mockups tomorrow morning. Please let me know whether the copy works for you.\n\nBest regards,\nSam",
   },
   {
     // the guard clip: its Standard output drops the "not" in "can't", and the meaning guard must catch it
@@ -89,6 +97,42 @@ export const CLIPS: Clip[] = [
     raw: "um, the use auth token hook fails on staging e u again",
     light: "The use auth token hook fails on staging e u again.",
     standard: "The use auth token hook fails on staging e u again.",
+  },
+  {
+    // step 12, OUT-05: spoken formatting commands
+    id: "formatting",
+    label: "Spoken formatting",
+    durationMs: 7800,
+    raw: "okay the plan for today new line bullet fix the login bug bullet review the pricing page new paragraph and um that's it",
+    light: "Okay, the plan for today new line bullet fix the login bug bullet review the pricing page new paragraph and that's it.",
+    standard: "Okay, the plan for today: new line bullet fix the login bug bullet review the pricing page new paragraph and that's it.",
+  },
+  {
+    // step 12, OUT-06: a self-correction the meaning guard must leave alone
+    id: "correction",
+    label: "Self-correction",
+    durationMs: 3600,
+    raw: "let's meet Tuesday, no wait, Thursday at 3 pm",
+    light: "Let's meet Tuesday, no wait, Thursday at 3 pm.",
+    standard: "Let's meet Tuesday, no wait, Thursday at 3 pm.",
+  },
+  {
+    // step 12, INS-02: an instruction for an AI coding agent in a terminal, two lines, sent as one message
+    id: "terminal",
+    label: "Message for the terminal",
+    durationMs: 6400,
+    raw: "um, run the test suite for the auth module new line and if anything fails, uh, fix it but don't touch the session table",
+    light: "Run the test suite for the auth module new line and if anything fails, fix it, but don't touch the session table.",
+    standard: "Run the test suite for the auth module new line and if anything fails, fix it, but don't touch the session table.",
+  },
+  {
+    // step 12, CAP-08: a long recording; the 5 minute cap warns at 4:30 and stops at 5:00
+    id: "long",
+    label: "Long recap (4 min 40 s)",
+    durationMs: 280_000,
+    raw: "okay so a recap of the planning call, um, we went through the roadmap for the next quarter, the main themes are onboarding, the billing portal and team admin, uh, and we agreed to ship the onboarding changes first",
+    light: "Okay, a recap of the planning call. We went through the roadmap for the next quarter. The main themes are onboarding, the billing portal and team admin, and we agreed to ship the onboarding changes first.",
+    standard: "A recap of the planning call: we went through the roadmap for the next quarter. The main themes are onboarding, the billing portal and team admin. We agreed to ship the onboarding changes first.",
   },
   {
     id: "short",

@@ -5,13 +5,18 @@ import { applyGuard, type GuardResult } from "./guard.ts";
 import { isSilent } from "./silence.ts";
 import { applyDictionary, type DictTerm, type Replacement } from "./dictionary.ts";
 import { applySnippets, type Snippet, type SnippetUse } from "./snippets.ts";
+import { applyCorrections, type Correction } from "./corrections.ts";
+import { applyFormatting } from "./formatting.ts";
+
+export type Tone = "off" | "casual" | "polished";
 
 export type Level = "off" | "light" | "standard";
-export type ClipText = { raw: string; light: string; standard: string };
+/** casual and polished: canned tone variants (OUT-08), used only when a rule turns tone on */
+export type ClipText = { raw: string; light: string; standard: string; casual?: string; polished?: string };
 
 export type Processed =
   | { silent: true }
-  | { silent: false; raw: string; cleaned: string; final: string; guard: GuardResult; dict: Replacement[]; snippets: SnippetUse[] };
+  | { silent: false; raw: string; cleaned: string; final: string; guard: GuardResult; dict: Replacement[]; snippets: SnippetUse[]; corrections: Correction[]; commands: string[]; tone: Tone };
 
 /** Clean-up level (OUT-04), silence filter (CAP-09), your dictionary (DIC-01), snippets (DIC-03), then the meaning guard (OUT-02). */
 /** Team terms and snippets (TEM-04) run after the personal ones, so a personal spelling wins; they're marked team. */
@@ -20,19 +25,39 @@ export function processClip(
   level: Level,
   terms: DictTerm[] = [],
   snippets: Snippet[] = [],
-  team: { terms: DictTerm[]; snippets: Snippet[] } = { terms: [], snippets: [] }
+  team: { terms: DictTerm[]; snippets: Snippet[] } = { terms: [], snippets: [] },
+  tone: Tone = "off"
 ): Processed {
-  const cleaned = level === "off" ? clip.raw : level === "light" ? clip.light : clip.standard;
+  // OUT-08: a tone rule swaps in the clip's canned variant; Off keeps your words as heard
+  const variant = level === "off" ? undefined : tone === "casual" ? clip.casual : tone === "polished" ? clip.polished : undefined;
+  const cleaned = variant ?? (level === "off" ? clip.raw : level === "light" ? clip.light : clip.standard);
   if (isSilent(clip.raw, cleaned)) return { silent: true };
-  const own = applyDictionary(cleaned, terms);
+  // OUT-06 then OUT-05, only when clean-up is on: Off inserts your words as heard
+  const fixed = level === "off" ? { text: cleaned, corrections: [] } : applyCorrections(cleaned);
+  const formatted = level === "off" ? { text: fixed.text, commands: [] } : applyFormatting(fixed.text);
+  const own = applyDictionary(formatted.text, terms);
   const shared = applyDictionary(own.text, team.terms);
   const dict = { text: shared.text, replaced: [...own.replaced, ...shared.replaced.map((r) => ({ ...r, team: true }))] };
   const ownSnip = applySnippets(dict.text, snippets);
   const teamSnip = applySnippets(ownSnip.text, team.snippets);
   const snip = { text: teamSnip.text, used: [...ownSnip.used, ...teamSnip.used.map((u) => ({ ...u, team: true }))] };
   // Off inserts your words as heard (with your dictionary's spellings and snippets): nothing to guard
-  const guard = level === "off" ? { text: snip.text, kept: [], guarded: [] } : applyGuard(clip.raw, snip.text);
-  return { silent: false, raw: clip.raw, cleaned, final: guard.text, guard, dict: dict.replaced, snippets: snip.used };
+  // the guard checks against what you meant: your words with your own corrections applied, so a corrected word
+  // ("Tuesday" in "Tuesday, no wait, Thursday") is never restored
+  const intended = fixed.corrections.length ? applyCorrections(clip.raw).text : clip.raw;
+  const guard = level === "off" ? { text: snip.text, kept: [], guarded: [] } : applyGuard(intended, snip.text);
+  return {
+    silent: false,
+    raw: clip.raw,
+    cleaned,
+    final: guard.text,
+    guard,
+    dict: dict.replaced,
+    snippets: snip.used,
+    corrections: fixed.corrections,
+    commands: formatted.commands,
+    tone: variant ? tone : "off",
+  };
 }
 
 export const countWords = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;

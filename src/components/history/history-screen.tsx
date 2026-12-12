@@ -356,6 +356,7 @@ export function HistoryScreen() {
                             guarded={splitSentences(h.raw).flatMap(findGuarded)}
                             dict={h.dict}
                             snippets={h.snippets}
+                            corrections={h.corrections}
                             onReinsert={insert}
                             reinsertLabel="Insert this version"
                           />
