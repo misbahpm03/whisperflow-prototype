@@ -28,7 +28,7 @@ The scope numbers the stretch batches 9 to 19. This list numbers them 11 to 21, 
 | 18 | Stretch I: Accessibility extras | ACC-02, ACC-03 | Done |
 | 19 | Stretch E: Support and status | SUP-02, SUP-04 | Done |
 | 20 | Stretch G: Notifications | NOT-02, NOT-03, NOT-04 | Done |
-| 21 | Placeholder batch K: Platform pages | PLT-02, PLT-07, PLT-08, PLT-09 (placeholder pages, not counted as working) | Not started |
+| 21 | Placeholder batch K: Platform pages | PLT-02, PLT-07, PLT-08, PLT-09 (placeholder pages, not counted as working) | Done (placeholder pages only, not counted as working features) |
 | 22 | Final pass | All flows: keyboard pass, contrast, reduced motion, every Judge tools button, numbers check against the scope | Not started |
 
 ## Step log
@@ -268,3 +268,16 @@ Done: NOT-02, NOT-03, NOT-04.
 - Summaries (NOT-03): "Your first 11 days with WhisperFlow" with words dictated, minutes saved (words / 40 minus words / 150, in a footnote), prompts sent and meaning guard saves, then the plan choice. Judge tools "Send this week's summary" sends the weekly version for the last 7 days.
 - Notification settings (NOT-04): a Notifications tab with switches for the welcome, trial-ending and summary emails and for the inserted, saved to History, limit warning, retry and sent notices. Payment failed, receipts and plan changed show as locked on ("Billing emails always stay on"). Error notices always show. With limit warning notices off, the 80% and 95% warning shows on the page instead. Team policies don't cover notifications, so nothing changes there.
 - `npm run check:logic` covers the email sequence (once each, receipt tax and invoice number, trial day 11, seeded payments).
+
+### Step 21: Placeholder batch K, platform pages (done, placeholders)
+
+Placeholders: PLT-02, PLT-07, PLT-08, PLT-09. As the scope says, these 4 are counted apart: they are pages that say "Coming soon", not working features, and they are not part of the 105 working-feature count.
+
+- /download ("Get the apps" in the app nav, "Apps" in the landing page footer, and in the public pages' header): "WhisperFlow runs in your browser today. These apps add typing into any app." Four cards, each with a "Coming soon" badge and a link.
+- /download/mac (PLT-02): what the helper adds that a browser can't (a system-wide hotkey, typing into other apps, the menu bar), a static menu-bar mock in HTML and CSS with the four-bar mark and its menu, a disabled "Download for Mac" with the reason in text, and the waitlist.
+- /download/windows (PLT-07): one paragraph and the waitlist.
+- /download/chrome (PLT-08): what the extension does, a disabled "Add to Chrome" with the reason in text, and the waitlist.
+- /download/iphone (PLT-09): the companion keyboard, a phone-frame mock with a keyboard and a mic key, and the waitlist.
+- One shared waitlist form: email (prefilled when signed in, editable, checked), the page's platform, Join. Saved in this browser (`wf:v1:waitlist`, cleared by Reset demo data); a second join says "You're already on the list". Nothing is sent.
+- The pages are public (no sign-in), like /changelog and /status, so the landing page link works for visitors. Mocks are hidden from screen readers with a text description beside them.
+- The landing footer link reads "Apps": with "Get the apps" the closing section ran 1px past its height check.

@@ -5,9 +5,12 @@ import { Logo } from "@/components/logo";
 export function PublicPage({ title, intro, children }: { title: string; intro: string; children: React.ReactNode }) {
   return (
     <div className="min-h-dvh bg-sky">
-      <header className="flex items-center justify-between gap-4 px-4 py-4 sm:px-8">
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-4 sm:px-8">
         <Logo />
-        <nav aria-label="Pages" className="flex gap-4 text-sm">
+        <nav aria-label="Pages" className="flex flex-wrap gap-x-4 text-sm">
+          <Link href="/download" className="m-link min-h-11 inline-flex items-center text-ink">
+            Get the apps
+          </Link>
           <Link href="/changelog" className="m-link min-h-11 inline-flex items-center text-ink">
             Changelog
           </Link>

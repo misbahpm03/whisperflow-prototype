@@ -176,7 +176,10 @@ export type AuditEntry = { id: string; at: string; who: string; action: string; 
 export type Support = { audit: AuditEntry[]; overrides: Record<string, { trialEnd?: string; refunded?: string[] }> };
 const NO_SUPPORT: Support = { audit: [], overrides: {} };
 
-type Persisted = { session: string | null; accounts: Record<string, AccountState>; clockOffsetDays: number; support: Support };
+/** PLT-02, PLT-07, PLT-08, PLT-09 placeholders: waitlist sign-ups, kept on this device, signed in or not */
+export type WaitlistEntry = { email: string; platform: string; at: string };
+
+type Persisted = { session: string | null; accounts: Record<string, AccountState>; clockOffsetDays: number; support: Support; waitlist: WaitlistEntry[] };
 
 type Store = Persisted & {
   /** the Judge tools "Go offline" switch (not saved: a reload is back online) */
@@ -206,6 +209,8 @@ type Store = Persisted & {
   /** ADM-05: change a named account (the console acts on accounts other than the signed-in one) */
   patchAccountByEmail: (email: string, fn: (a: AccountState) => Partial<AccountState>) => void;
   setSupport: (fn: (s: Support) => Support) => void;
+  /** adds the sign-up; false when this email is already on that platform's list */
+  joinWaitlist: (e: Omit<WaitlistEntry, "at">) => boolean;
   addContactMessage: (m: Omit<ContactMessage, "id" | "at">) => void;
   setCleanupLevel: (level: Level) => void;
   setPromptConsent: (c: PromptConsent) => void;
@@ -230,6 +235,7 @@ const PREFIX = "wf:v1:";
 const SESSION_KEY = `${PREFIX}session`;
 const CLOCK_KEY = `${PREFIX}clock`;
 const SUPPORT_KEY = `${PREFIX}support`;
+const WAITLIST_KEY = `${PREFIX}waitlist`;
 
 /** The starting state of one demo account. "Reset demo data" puts both back here. */
 export function seedAccount(email: string): AccountState {
@@ -317,12 +323,14 @@ const storage: PersistStorage<Persisted> = {
       if (saved) accounts[a.email] = saved;
     }
     const support = read<Support>(SUPPORT_KEY) ?? NO_SUPPORT;
-    return { state: { session: session?.email ?? null, accounts, clockOffsetDays: clock?.days ?? 0, support }, version: 1 };
+    const waitlist = read<WaitlistEntry[]>(WAITLIST_KEY) ?? [];
+    return { state: { session: session?.email ?? null, accounts, clockOffsetDays: clock?.days ?? 0, support, waitlist }, version: 1 };
   },
   setItem: (_name, value: StorageValue<Persisted>) => {
     write(SESSION_KEY, { email: value.state.session });
     write(CLOCK_KEY, { days: value.state.clockOffsetDays });
     write(SUPPORT_KEY, value.state.support);
+    write(WAITLIST_KEY, value.state.waitlist);
     for (const [email, state] of Object.entries(value.state.accounts)) write(PREFIX + email, state);
     // a wiped account (PRV-05, PRV-07) leaves nothing behind on this device
     for (const a of ACCOUNTS) {
@@ -339,6 +347,7 @@ const storage: PersistStorage<Persisted> = {
       localStorage.removeItem(SESSION_KEY);
       localStorage.removeItem(CLOCK_KEY);
       localStorage.removeItem(SUPPORT_KEY);
+      localStorage.removeItem(WAITLIST_KEY);
       for (const a of ACCOUNTS) localStorage.removeItem(PREFIX + a.email);
     } catch {
       /* nothing to remove */
@@ -382,7 +391,14 @@ export const useAppStore = create<Store>()(
           const have = new Set(a.history.map((h) => h.id));
           return { history: [...a.history, ...entries.filter((e) => !have.has(e.id))].sort((x, y) => y.at.localeCompare(x.at)) };
         }),
-      resetDemoData: () => set({ accounts: seedAll(), clockOffsetDays: 0, checkoutFor: null, support: NO_SUPPORT }),
+      resetDemoData: () => set({ accounts: seedAll(), clockOffsetDays: 0, checkoutFor: null, support: NO_SUPPORT, waitlist: [] }),
+      waitlist: [],
+      joinWaitlist: (e) => {
+        const email = e.email.trim().toLowerCase();
+        if (get().waitlist.some((w) => w.email === email && w.platform === e.platform)) return false;
+        set({ waitlist: [...get().waitlist, { email, platform: e.platform, at: new Date().toISOString() }] });
+        return true;
+      },
       support: NO_SUPPORT,
       setSupport: (fn) => set({ support: fn(get().support) }),
       patchAccountByEmail: (email, fn) => {
@@ -439,7 +455,7 @@ export const useAppStore = create<Store>()(
       storage,
       // the server has no localStorage: hydrate on the client only, after the first render
       skipHydration: true,
-      partialize: (s) => ({ session: s.session, accounts: s.accounts, clockOffsetDays: s.clockOffsetDays, support: s.support }),
+      partialize: (s) => ({ session: s.session, accounts: s.accounts, clockOffsetDays: s.clockOffsetDays, support: s.support, waitlist: s.waitlist }),
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<Persisted>;
         // older saves lack later fields: lay each saved account over a fresh seed
@@ -474,7 +490,7 @@ export const useAppStore = create<Store>()(
               }
             : saved;
         }
-        return { ...current, session: p.session ?? null, accounts, clockOffsetDays: p.clockOffsetDays ?? 0, support: p.support ?? NO_SUPPORT };
+        return { ...current, session: p.session ?? null, accounts, clockOffsetDays: p.clockOffsetDays ?? 0, support: p.support ?? NO_SUPPORT, waitlist: p.waitlist ?? [] };
       },
     }
   )

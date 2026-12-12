@@ -32,6 +32,7 @@ const NAV = [
   { href: "/team", label: "Team", teamOnly: true },
   { href: "/help", label: "Help" },
   { href: "/outbox", label: "Outbox (demo)" },
+  { href: "/download", label: "Get the apps" },
   { href: "/integrations", label: "Integrations" },
 ];
 
