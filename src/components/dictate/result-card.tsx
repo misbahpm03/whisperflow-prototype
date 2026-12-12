@@ -44,10 +44,13 @@ export function ResultCard({
   latest,
   onCopy,
   onReinsert,
+  extra,
 }: {
   latest: Latest;
   onCopy: (text: string) => void;
   onReinsert: (text: string) => void;
+  /** step 14: the Send to menu */
+  extra?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const panel = useId();
@@ -96,6 +99,7 @@ export function ResultCard({
           </Button>
           <DataReceipt mode="dictation" />
           <ReportButton entryId={latest.entryId} raw={latest.raw} cleaned={latest.final} reported={latest.reported} />
+          {extra}
         </div>
         {latest.snippets.length > 0 && (
           <p className="text-sm text-ink">

@@ -293,6 +293,14 @@ export function HistoryScreen() {
                                 )
                               )}
                             </p>
+                            {/* INT-02, INT-03: what this entry was sent to */}
+                            {h.actions?.map((x, i) => (
+                              <p key={i} className="mt-1 text-sm text-ink">
+                                <Link href={x.href} className="m-link font-medium">
+                                  {x.label}
+                                </Link>
+                              </p>
+                            ))}
                             {!hasAudio && (
                               <p className="mt-2 text-sm text-muted-foreground">
                                 {account?.audioClearedAt && new Date(h.at) <= new Date(account.audioClearedAt)

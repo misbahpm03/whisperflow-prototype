@@ -29,6 +29,8 @@ import { leaveProblem, removeProblem, seats as seatCount, teamExtras } from "../
 import { toCsv, toMarkdown, exportName } from "../src/lib/export.ts";
 import { applyFormatting } from "../src/lib/formatting.ts";
 import { applyCorrections } from "../src/lib/corrections.ts";
+import { nextTicketId, parseCommand, ticketFromText } from "../src/lib/integrations.ts";
+import { COMMAND_CLIPS } from "../src/lib/mock/clips.ts";
 import { comboFromEvent, hotkeyProblem, matchesHotkey } from "../src/lib/hotkeys.ts";
 
 const clip = (id) => CLIPS.find((c) => c.id === id);
@@ -405,6 +407,25 @@ assert.equal(matchesHotkey({ code: "KeyD", altKey: false, shiftKey: true, ctrlKe
   }
   const t = processClip(CLIPS.find((x) => x.id === "terminal"), "standard");
   assert.equal(t.final, "Run the test suite for the auth module\nAnd if anything fails, fix it, but don't touch the session table.");
+}
+
+// integrations (INT-02, INT-03)
+{
+  assert.deepEqual(parseCommand("post this to #eng"), { kind: "post", channel: "eng" });
+  assert.deepEqual(parseCommand("Post this to the design channel."), { kind: "post", channel: "design" });
+  assert.deepEqual(parseCommand("send it to hash support"), { kind: "post", channel: "support" });
+  assert.deepEqual(parseCommand("post this to #random"), { kind: "post", channel: "random" });
+  assert.deepEqual(parseCommand("turn this into a ticket"), { kind: "ticket" });
+  assert.equal(parseCommand("the ticket price went up"), null, "a sentence about tickets isn't a command");
+  for (const c of COMMAND_CLIPS) assert.ok(parseCommand(c.raw), c.id);
+  const t = ticketFromText("Fix the retry delay in sync.ts. It fires too fast after a drop.");
+  assert.deepEqual(t, { title: "Fix the retry delay in sync.ts", description: "It fires too fast after a drop." });
+  const long = "The onboarding flow needs a progress bar so people know which step they are on and how many are left. Mehnaz has mockups.";
+  const lt = ticketFromText(long);
+  assert.ok(lt.title.length <= 60, "title about 60 characters");
+  assert.equal(`${lt.title} ${lt.description}`.replace(/\s+/g, " "), long, "nothing added, nothing lost");
+  assert.equal(ticketFromText("Just one line without a full stop").description, "");
+  assert.equal(nextTicketId(["TIN-101", "TIN-104", "TIN-102"]), "TIN-105");
 }
 
 console.log("check-logic: all passed");

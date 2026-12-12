@@ -13,6 +13,7 @@ import { seedUsage, type Usage } from "@/lib/usage";
 import type { Team } from "@/lib/team";
 import { seedTeam } from "@/lib/mock/team";
 import { seedDevices, type Device } from "@/lib/mock/devices";
+import { seedIntegrations, type Integrations } from "@/lib/mock/integrations";
 import { emptyFields, type AppId } from "@/lib/mock/targets";
 
 // One store, saved per account under "wf:v1:<email>" plus "wf:v1:session". Later steps add fields to AccountState.
@@ -45,6 +46,8 @@ export type HistoryEntry = {
   snippets?: { cue: string; text: string }[];
   /** OUT-06: self-corrections kept as intended */
   corrections?: { from: string; to: string }[];
+  /** INT-02, INT-03: "Posted to #eng" or "Created TIN-105", with a link */
+  actions?: { label: string; href: string }[];
   /** SUP-03: the user sent a "meaning changed" report on it */
   reported?: boolean;
 };
@@ -123,6 +126,8 @@ export type AccountState = {
   audioClearedAt: string | null;
   /** PRV-09 */
   devices: Device[];
+  /** step 14: the mock team chat and issue tracker */
+  integrations: Integrations;
   /** step 8: the team this account belongs to (pro@ owns "Tinroof"), null for none */
   team: Team | null;
   seededAt: string;
@@ -220,6 +225,8 @@ export function seedAccount(email: string): AccountState {
     team: a.role === "owner" ? seedTeam(seededNow) : null,
     audioClearedAt: null,
     devices: seedDevices(seededNow, a.plan === "pro" ? "Berlin" : "Dhaka"),
+    // connected for pro@, not yet for demo@
+    integrations: seedIntegrations(seededNow, a.plan === "pro"),
     seededAt: new Date().toISOString(),
   };
 }

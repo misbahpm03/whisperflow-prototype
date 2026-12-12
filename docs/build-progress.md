@@ -21,7 +21,7 @@ The scope numbers the stretch batches 9 to 19. This list numbers them 11 to 21, 
 | 11 | Stretch D: Privacy center | PRV-02, PRV-05, PRV-07, PRV-08, PRV-09, CAP-06 | Done |
 | 12 | Stretch B: Smart output, insertion and reliability | OUT-05, OUT-06, OUT-08, INS-02, INS-05, INS-06, CAP-08 | Done |
 | 13 | Stretch A: Prompt and Command Mode extras | CMD-04, CMD-05, CMD-06, CMD-07, CMD-08, INS-07 | Not started |
-| 14 | Stretch H: Integrations | INT-02, INT-03 | Not started |
+| 14 | Stretch H: Integrations | INT-02, INT-03 | Done (built before step 13; see the note) |
 | 15 | Stretch C: Personalization and language | DIC-02, SET-05, HIS-05, CAP-10, CAP-11, ONB-07 | Not started |
 | 16 | Stretch F: Plan changes | BIL-07, BIL-11, BIL-12, LIM-06 | Not started |
 | 17 | Stretch J: Admin extras | ADM-03, ADM-05 | Not started |
@@ -193,3 +193,18 @@ Done: OUT-05, OUT-06, OUT-08, INS-02, INS-05, INS-06, CAP-08.
 - Long dictations (CAP-08): at 4:30 the pill shows "30 seconds left" with a toast; at 5:00 recording stops by itself, keeps everything and says "Stopped at the 5 minute limit. Nothing was cut." A "Demo: speed up time" switch runs the timer 20 times faster. Hands-free follows the same cap.
 - Fixed while testing: the app shell moved focus to the page heading on every account update, so clicking or tabbing into a mock field lost focus. It now moves focus only on a route change.
 - `npm run check:logic` covers formatting, the bullet edge cases, corrections and the guard, tone, the terminal clip, and that the earlier clips have no commands or corrections.
+
+### Step 14: Stretch H, integrations (done)
+
+Done: INT-02, INT-03. Generic names: "Team chat" and "Issue tracker".
+
+Note: step 13 (Command Mode extras, including the CMD-08 confirm card) is not built yet. This step needed a confirm card and the command hotkey, so it adds a small generic `ConfirmCard` (`src/components/dictate/confirm-card.tsx`) and wires the command hotkey (Alt+K, from SET-01) only for these integration commands. Step 13 can reuse both. No CMD feature is counted as done here.
+
+- Mock destinations (`src/lib/mock/integrations.ts`): Team chat with #eng, #design and #support (3 or 4 seed messages each, Mehnaz R. and Rafi S. from the landing page) and an Issue tracker with TIN-101 to TIN-104. Saved per account and restored by Reset demo data.
+- /integrations (nav item after Help): a card for each with Connect (a short "Connecting" step, then "Connected as <email>") and Disconnect. demo@ starts disconnected, pro@ connected. Below: the channel view and the ticket list. A link like /integrations#msg-… or #ticket-TIN-105 opens the right channel or ticket, highlights it and moves focus to it.
+- Voice commands on Dictate: a "Voice commands" card with three command clips ("post this to #eng", "turn this into a ticket", and "post this to #random" to show the error), a hold button and the command hotkey. A command acts on text selected in a mock field, or on the latest dictation. The latest result also has a "Send to" menu.
+- Post to Team chat (INT-02), `src/lib/integrations.ts`: the channel is parsed from the command; an unknown one shows "No channel called #random" with the list. The confirm card shows "Team chat, #eng" and the exact text. Confirm adds the message as you with the time, and the toast's "View in #eng" opens it highlighted.
+- Create a ticket (INT-03): the title is the first sentence, cut at a word near 60 characters, and the rest is the description, as said. Both are editable in the confirm card. Confirm creates the next id (TIN-105 and on) as Todo, with "View ticket" in the toast.
+- Not connected: "Connect Team chat first" (or Issue tracker) with a link to /integrations. Esc or Cancel sends nothing.
+- History: each post or ticket adds "Posted to #eng" or "Created TIN-105" to the entry it came from, linked to the message or ticket.
+- `npm run check:logic` covers command parsing, the ticket title and description (nothing added or lost) and the next ticket id.

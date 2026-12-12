@@ -28,6 +28,7 @@ const NAV = [
   { href: "/billing", label: "Plan and billing" },
   { href: "/team", label: "Team", teamOnly: true },
   { href: "/help", label: "Help" },
+  { href: "/integrations", label: "Integrations" },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {

@@ -9,7 +9,7 @@ import { TargetPanel, targetLabel, TARGETS, type AppId } from "@/components/dict
 import { Card } from "@/components/ui/card";
 import { countWords, processClip, type Level } from "@/lib/dictation";
 import { matchesHotkey, releasesHotkey } from "@/lib/hotkeys";
-import { CLIPS, FILE_CLIP, FILE_MAX_SECONDS, FILE_TYPES, findClip, findPromptClip, PROMPT_CLIPS, type Clip, type PromptClip } from "@/lib/mock/clips";
+import { COMMAND_CLIPS, CLIPS, FILE_CLIP, FILE_MAX_SECONDS, FILE_TYPES, findClip, findPromptClip, PROMPT_CLIPS, type Clip, type PromptClip } from "@/lib/mock/clips";
 import { PROMPT_TARGETS } from "@/lib/mock/targets";
 import { KNOWN_IDENTIFIERS, OPEN_FILE, SELECTION, WORKSPACE_FILES } from "@/lib/mock/workspace";
 import { notify } from "@/lib/notify";
@@ -25,6 +25,9 @@ import { activeTeamExtras } from "@/lib/team";
 import { now } from "@/lib/clock";
 import { Switch } from "@/components/settings/parts";
 import Link from "next/link";
+import { prepare, SendFlow, type Pending } from "@/components/integrations/send-flow";
+import { SendToMenu } from "@/components/integrations/send-to-menu";
+import { parseCommand, type Command } from "@/lib/integrations";
 import { cn } from "@/lib/utils";
 
 // Dictate (build step 2): CAP-01 hold to record, CAP-03 overlay, CAP-04 cancel, CAP-09 silence filter,
@@ -130,6 +133,11 @@ export function DictateScreen() {
   const [sent, setSent] = useState<Partial<Record<AppId, string[]>>>({});
   const [speedUp, setSpeedUp] = useState(false);
   const [pillWarn, setPillWarn] = useState(false);
+  // step 14: voice commands for the integrations (INT-02, INT-03)
+  const [cmdClipId, setCmdClipId] = useState(COMMAND_CLIPS[0].id);
+  const [cmdPhase, setCmdPhase] = useState<"idle" | "recording" | "processing">("idle");
+  const [pending, setPending] = useState<Pending | null>(null);
+  const cmd = useRef<{ holding: boolean; at: number; selection: string }>({ holding: false, at: 0, selection: "" });
   const typedRef = useRef(false);
   const sendRef = useRef(false);
   const limitRef = useRef(false);
@@ -138,8 +146,8 @@ export function DictateScreen() {
   const lastTap = useRef(0);
   const ignoreUp = useRef(false);
   const shortTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const live = useRef({ phase, clipId, promptClipId, app, fields, cursor, level, latest, lastInsert, consent, dictionary, settings, blocked, atLimit, snippets, rule, blockMsg, demoStop, teamShared, blocksPaste, passwordActive, speedUp });
-  live.current = { phase, clipId, promptClipId, app, fields, cursor, level, latest, lastInsert, consent, dictionary, settings, blocked, atLimit, snippets, rule, blockMsg, demoStop, teamShared, blocksPaste, passwordActive, speedUp };
+  const live = useRef({ phase, clipId, promptClipId, app, fields, cursor, level, latest, lastInsert, consent, dictionary, settings, blocked, atLimit, snippets, rule, blockMsg, demoStop, teamShared, blocksPaste, passwordActive, speedUp, cmdClipId });
+  live.current = { phase, clipId, promptClipId, app, fields, cursor, level, latest, lastInsert, consent, dictionary, settings, blocked, atLimit, snippets, rule, blockMsg, demoStop, teamShared, blocksPaste, passwordActive, speedUp, cmdClipId };
   const timers = useRef<{
     tick?: ReturnType<typeof setInterval>;
     process?: ReturnType<typeof setTimeout>;
@@ -500,6 +508,53 @@ export function DictateScreen() {
     notify.success("Pasted your last dictation", { description: `Into ${targetLabel(target)}.` });
   }, [account?.history, insertAtCursor]);
 
+  /** Run a command on the selected text, or on the latest dictation. */
+  const runCommand = useCallback(
+    (command: Command, selection: string) => {
+      const acc = useAppStore.getState().accounts[useAppStore.getState().session ?? ""];
+      if (!acc) return;
+      const last = live.current.latest;
+      const fromHistory = acc.history.find((h) => h.mode === "dictation" || h.mode === "file");
+      const text = selection || last?.final || fromHistory?.final || "";
+      const entryId = selection
+        ? (acc.history.find((h) => h.final.includes(selection))?.id ?? null)
+        : (last?.entryId ?? fromHistory?.id ?? null);
+      const next = prepare(command, text, entryId, acc);
+      setPending(next);
+      setAnnounce(next.kind === "error" ? `${next.title}. ${next.message}` : "Check the confirm card, then confirm or cancel.");
+    },
+    []
+  );
+
+  const startCommand = useCallback(() => {
+    if (cmd.current.holding || live.current.phase === "recording" || live.current.phase === "processing") return;
+    if (live.current.blocked) return setAnnounce(live.current.blockMsg);
+    const sel = window.getSelection();
+    const panel = document.getElementById("target-panel");
+    cmd.current = {
+      holding: true,
+      at: performance.now(),
+      selection: sel && !sel.isCollapsed && panel?.contains(sel.anchorNode) ? sel.toString().trim() : "",
+    };
+    setCmdPhase("recording");
+    setAnnounce("Recording a command");
+  }, []);
+
+  const stopCommand = useCallback(() => {
+    if (!cmd.current.holding) return;
+    cmd.current.holding = false;
+    if (performance.now() - cmd.current.at < MIN_HOLD_MS) {
+      setCmdPhase("idle");
+      return setAnnounce("Hold a little longer.");
+    }
+    setCmdPhase("processing");
+    const said = (COMMAND_CLIPS.find((c) => c.id === live.current.cmdClipId) ?? COMMAND_CLIPS[0]).raw;
+    setTimeout(() => {
+      setCmdPhase("idle");
+      runCommand(parseCommand(said), cmd.current.selection);
+    }, 600);
+  }, [runCommand]);
+
   // page hotkeys: hold the record hotkey, the paste-last hotkey, Esc to cancel
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -507,6 +562,12 @@ export function DictateScreen() {
       if (matchesHotkey(e, hotkeys.pasteLast)) {
         e.preventDefault();
         if (!e.repeat) pasteLast();
+        return;
+      }
+      // step 14: hold the command hotkey for a voice command
+      if (matchesHotkey(e, hotkeys.command)) {
+        e.preventDefault();
+        if (!e.repeat) startCommand();
         return;
       }
       if (matchesHotkey(e, hotkeys.prompt)) {
@@ -533,6 +594,7 @@ export function DictateScreen() {
       }
     };
     const up = (e: KeyboardEvent) => {
+      if (cmd.current.holding && releasesHotkey(e, hotkeys.command)) return stopCommand();
       if (ignoreUp.current && releasesHotkey(e, hotkeys.record)) {
         ignoreUp.current = false;
         return;
@@ -549,7 +611,7 @@ export function DictateScreen() {
       removeEventListener("keyup", up);
       removeEventListener("blur", blur);
     };
-  }, [hotkeys, cancel, pasteLast, startRecording, stopRecording, startHandsFree, stopHandsFree]);
+  }, [hotkeys, cancel, pasteLast, startRecording, stopRecording, startHandsFree, stopHandsFree, startCommand, stopCommand]);
 
   useEffect(
     () => () => {
@@ -904,6 +966,60 @@ export function DictateScreen() {
             </p>
           </section>
 
+          {/* step 14: voice commands for the integrations */}
+          <section aria-labelledby="commands-title" className="space-y-3 rounded-2xl bg-surface px-5 py-5 ring-1 ring-line">
+            <h3 id="commands-title" className="text-sm font-semibold text-ink">
+              Voice commands
+            </h3>
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Hold <kbd className="font-mono text-ink">{hotkeys.command}</kbd> and say a command. It acts on the text you selected in a field, or on your
+              latest dictation. You confirm before anything is sent.
+            </p>
+            <div>
+              <label htmlFor="command-clip" className="mb-1.5 block text-sm font-medium text-ink">
+                Command clip
+              </label>
+              <select
+                id="command-clip"
+                value={cmdClipId}
+                onChange={(e) => setCmdClipId(e.target.value)}
+                className="h-12 w-full rounded-xl border border-[var(--line-strong)] bg-[#fbfdff] px-3 text-ink"
+              >
+                {COMMAND_CLIPS.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    &ldquo;{c.raw}&rdquo;
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button
+              type="button"
+              aria-pressed={cmdPhase === "recording"}
+              disabled={blocked}
+              // keep a text selection in the mock field when the button is pressed
+              onMouseDown={(e) => e.preventDefault()}
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                startCommand();
+              }}
+              onPointerUp={stopCommand}
+              onPointerCancel={stopCommand}
+              onKeyDown={(e) => {
+                if ((e.key === " " || e.key === "Enter") && !e.repeat) {
+                  e.preventDefault();
+                  startCommand();
+                }
+              }}
+              onKeyUp={(e) => (e.key === " " || e.key === "Enter") && stopCommand()}
+              className={cn(
+                "flex min-h-12 w-full touch-none items-center justify-center rounded-full text-sm font-semibold select-none",
+                cmdPhase === "recording" ? "bg-ink text-sky" : "border border-[var(--line-strong)] text-ink"
+              )}
+            >
+              {cmdPhase === "recording" ? "Recording a command" : cmdPhase === "processing" ? "Working on it" : "Hold for a command"}
+            </button>
+          </section>
+
           <Card className="gap-2 px-5 py-5">
             <h3 className="text-sm font-semibold text-ink">Transcribe a file</h3>
             <p className="text-sm text-muted-foreground">MP3, M4A or WAV, up to 30 minutes.</p>
@@ -933,13 +1049,18 @@ export function DictateScreen() {
         </section>
       </div>
 
-      <div className="mt-8 max-w-4xl">
+      <div className="mt-8 max-w-4xl space-y-6">
+        {pending && <SendFlow key={JSON.stringify(pending)} pending={pending} onDone={() => setPending(null)} onSay={setAnnounce} />}
         {promptResult ? (
           <PromptCard key={promptResult.entryId} result={promptResult} onInsert={insertPrompt} onChoose={chooseFile} onCopy={(t) => void copyText(t)} />
         ) : latest ? (
           <ResultCard
             key={latest.entryId}
-            latest={{ ...latest, reported: account?.history.find((h) => h.id === latest.entryId)?.reported }} onCopy={(t) => void copyText(t)} onReinsert={reinsert} />
+            latest={{ ...latest, reported: account?.history.find((h) => h.id === latest.entryId)?.reported }}
+            onCopy={(t) => void copyText(t)}
+            onReinsert={reinsert}
+            extra={<SendToMenu onPick={(c) => runCommand(c, "")} />}
+          />
         ) : (
           <p className="text-sm text-muted-foreground">Your result shows here after your first dictation.</p>
         )}

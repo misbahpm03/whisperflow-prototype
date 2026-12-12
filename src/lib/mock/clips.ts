@@ -211,3 +211,12 @@ export const PROMPT_CLIPS: PromptClip[] = [
 ];
 
 export const findPromptClip = (id: string) => PROMPT_CLIPS.find((c) => c.id === id);
+
+// step 14: voice commands for the integrations (INT-02, INT-03). They act on the latest dictation or the
+// selected text. "#random" has no channel, to show the error.
+export type CommandClip = { id: string; label: string; durationMs: number; raw: string };
+export const COMMAND_CLIPS: CommandClip[] = [
+  { id: "post-eng", label: "Post this to #eng", durationMs: 1400, raw: "post this to #eng" },
+  { id: "ticket", label: "Turn this into a ticket", durationMs: 1600, raw: "turn this into a ticket" },
+  { id: "post-random", label: "Post this to #random", durationMs: 1400, raw: "post this to #random" },
+];
