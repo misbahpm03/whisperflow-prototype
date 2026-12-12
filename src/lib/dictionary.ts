@@ -3,7 +3,7 @@
 // kubectl). Plain module, no app imports.
 
 export type DictTerm = { term: string; soundsLike: string };
-export type Replacement = { from: string; to: string };
+export type Replacement = { from: string; to: string; team?: boolean };
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // a word boundary that also works next to dots and other punctuation in terms like "Next.js"

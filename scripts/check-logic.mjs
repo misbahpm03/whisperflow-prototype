@@ -24,6 +24,8 @@ import { applySnippets } from "../src/lib/snippets.ts";
 import { audioKept, goalOnlyPrompt } from "../src/lib/rerun.ts";
 import { SEED_SNIPPETS } from "../src/lib/mock/settings.ts";
 import { effectiveRule, ruleLine } from "../src/lib/rules.ts";
+import { addTeamBilling, invoices, newTeamSub, nextTeamInvoice, prorate, seatAdded, seatRemoved, taxIdProblem, teamStatus } from "../src/lib/billing.ts";
+import { leaveProblem, removeProblem, seats as seatCount, teamExtras } from "../src/lib/team.ts";
 import { comboFromEvent, hotkeyProblem, matchesHotkey } from "../src/lib/hotkeys.ts";
 
 const clip = (id) => CLIPS.find((c) => c.id === id);
@@ -270,6 +272,72 @@ assert.equal(matchesHotkey({ code: "KeyD", altKey: false, shiftKey: true, ctrlKe
   assert.equal(ruleLine(rules, "email", "Email", "standard"), "Rule for Email: Light clean-up");
   assert.equal(ruleLine(rules, "ai", "AI chat", "standard"), "Rule for AI chat: dictation off");
   assert.equal(ruleLine(rules, "page", "In this page", "standard"), null);
+}
+
+// billing portal (BIL-04)
+{
+  const t = new Date(2026, 11, 12, 12);
+  const pro = bill.seedPro(t);
+  const inv = invoices(pro);
+  assert.equal(inv.length, 3, "three seed invoices");
+  assert.equal(inv[0].number, `WF-${new Date(pro.payments[0].at).getFullYear()}-0003`, "numbered in date order, newest first");
+  assert.equal(taxIdProblem("DE", "DE123456789"), null);
+  assert.match(taxIdProblem("DE", "FR123456789"), /starts with DE/);
+  assert.match(taxIdProblem("DE", "DE12"), /EU VAT/);
+  assert.equal(taxIdProblem("EL", "EL123456789"), null, "Greece uses EL");
+  assert.equal(taxIdProblem("GB", "GB 123 4567 89"), null);
+  assert.equal(taxIdProblem("US", "12-3456789"), null);
+  assert.equal(taxIdProblem("BD", ""), null, "optional");
+}
+
+// team seats and trial (BIL-10)
+{
+  assert.equal(bill.money(108000), "$1,080.00");
+  assert.equal(bill.money(-9764), "-$97.64");
+  const t = new Date(2026, 11, 12, 12);
+  const end = new Date(t.getTime() + 165 * 864e5).toISOString();
+  assert.equal(prorate(t, end), Math.round((21600 * 165) / 365), "$216 x days left / 365");
+  assert.equal(prorate(t, end), 9764);
+  let sub = newTeamSub(t);
+  const at = (d) => new Date(t.getTime() + d * 864e5);
+  assert.equal(teamStatus(sub, at(13)), "trialing");
+  assert.equal(teamStatus(sub, at(14)), "grace", "3 days of grace after day 14");
+  assert.equal(teamStatus(sub, at(16.9)), "grace");
+  assert.equal(teamStatus(sub, at(17)), "paused");
+  assert.equal(seatAdded(sub, "Ana", at(3)).lines.length, 0, "no charge during the team trial");
+  sub = addTeamBilling(sub, 2, at(17));
+  assert.equal(teamStatus(sub, at(17)), "active", "Add billing restores it");
+  assert.equal(sub.lines[0].cents, 43200);
+  const added = seatAdded(sub, "Ana", at(17 + 200));
+  assert.equal(added.lines[0].cents, prorate(at(217), sub.periodEnd));
+  const removed = seatRemoved(added, "Ana", at(217));
+  assert.equal(removed.creditCents, prorate(at(217), sub.periodEnd), "removing a seat is a credit, not a refund");
+  assert.equal(nextTeamInvoice(removed, 2), 43200 - removed.creditCents);
+  const team = seedTeam(t);
+  assert.equal(seatCount(team), 5, "invited seats aren't billed");
+  assert.equal(team.sub.lines[0].cents, 5 * 21600);
+  assert.equal(invoices(bill.FREE, team.sub.lines).length, 1);
+}
+
+// shared terms and leaving (TEM-04, TEM-05)
+{
+  const team = seedTeam(new Date(2026, 11, 12));
+  const own = { terms: [{ term: "staging-EU", soundsLike: "" }], snippets: [{ cue: "our repo link" }] };
+  const extra = teamExtras(team, own);
+  assert.ok(!extra.terms.some((x) => x.term === "staging-eu"), "personal wins on a clash");
+  assert.ok(!extra.snippets.some((x) => x.cue === "our repo link"));
+  const clip = CLIPS.find((c) => c.id === "team-terms");
+  const r = processClip(clip, "standard", SEED_TERMS, [], { terms: team.terms, snippets: team.snippets });
+  assert.equal(r.final, "The useAuthToken hook fails on staging-eu again.");
+  assert.ok(r.dict.every((d) => d.team), "marked from the team");
+  assert.equal(processClip(clip, "standard", SEED_TERMS).final, "The use auth token hook fails on staging e u again.", "no team, no change");
+  const owner = team.members.find((m) => m.role === "owner");
+  const priya = team.members.find((m) => m.name === "Priya Nair");
+  assert.match(leaveProblem(owner), /owner can't leave/);
+  assert.equal(leaveProblem(priya), null);
+  assert.match(removeProblem("member", priya), /Only the owner and admins/);
+  assert.match(removeProblem("admin", owner), /owner can't be removed/);
+  assert.equal(removeProblem("admin", priya), null);
 }
 
 console.log("check-logic: all passed");

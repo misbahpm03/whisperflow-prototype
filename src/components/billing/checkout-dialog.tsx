@@ -14,7 +14,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { checkout, longDate, money } from "@/lib/billing";
+import { addTeamBilling, checkout, longDate, money, savedCard, SEAT_YEAR_CENTS } from "@/lib/billing";
+import { seats as seatCount } from "@/lib/team";
 import { formatCard, formatExpiry, outcomeFor, TEST_CARDS, validateCard, type CardErrors, type CardInput } from "@/lib/card";
 import { now } from "@/lib/clock";
 import { CHARGE } from "@/lib/mock/plans";
@@ -23,6 +24,7 @@ import { useAppStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 // BIL-02: a hosted-checkout look-alike, clearly in test mode. No money moves and no payment SDK is loaded.
+// The same form updates the saved card (BIL-04) and adds billing to a team (BIL-10).
 
 const EMPTY: CardInput = { number: "", expiry: "", cvc: "", name: "" };
 const field = "h-12 w-full rounded-xl border bg-[#fbfdff] px-3 text-ink aria-invalid:border-[#8f1c15]";
@@ -31,6 +33,8 @@ export function CheckoutDialog() {
   const plan = useAppStore((s) => s.checkoutFor);
   const openCheckout = useAppStore((s) => s.openCheckout);
   const updateBilling = useAppStore((s) => s.updateBilling);
+  const updateTeam = useAppStore((s) => s.updateTeam);
+  const team = useAppStore((s) => (s.session ? s.accounts[s.session]?.team : null));
   const [card, setCard] = useState<CardInput>(EMPTY);
   const [errors, setErrors] = useState<CardErrors>({});
   const [failure, setFailure] = useState<string | null>(null);
@@ -50,11 +54,29 @@ export function CheckoutDialog() {
   }, [plan]);
 
   if (!plan) return null;
-  const charge = CHARGE[plan];
+  const teamSeats = team ? seatCount(team) : 1;
+  const charge =
+    plan === "card"
+      ? { cents: 0, label: "Update the card for your plan", months: 0 }
+      : plan === "team_billing"
+        ? { cents: teamSeats * SEAT_YEAR_CENTS, label: `Team, ${teamSeats} ${teamSeats === 1 ? "seat" : "seats"} at $18 a month, billed annually`, months: 12 }
+        : CHARGE[plan];
   const close = () => openCheckout(null);
 
   const succeed = () => {
-    updateBilling((b) => checkout(b, plan, charge.cents, charge.label, charge.months, now()));
+    const saved = savedCard(card.number, card.expiry);
+    if (plan === "card") {
+      updateBilling((b) => ({ ...b, card: saved }));
+      close();
+      return notify.success("Card updated", { description: `${saved.brand} ending ${saved.last4} is your card now.` });
+    }
+    if (plan === "team_billing") {
+      updateTeam((t) => (t ? { ...t, sub: addTeamBilling(t.sub, seatCount(t), now()) } : t));
+      updateBilling((b) => ({ ...b, card: saved }));
+      close();
+      return notify.success("Team billing added", { description: `Paid ${money(charge.cents)} with a test card. Your team is on.` });
+    }
+    updateBilling((b) => ({ ...checkout(b, plan, charge.cents, charge.label, charge.months, now()), card: saved }));
     const end = useAppStore.getState();
     const b = end.session ? end.accounts[end.session]?.billing : null;
     close();
@@ -121,9 +143,15 @@ export function CheckoutDialog() {
           <p className="rounded-t-xl bg-[#f6e3c6] px-6 py-2 text-center text-sm font-semibold text-ink">Test mode. No money moves.</p>
           <div className="space-y-5 px-6 pt-2 pb-6">
             <DialogHeader className="text-left">
-              <DialogTitle className="font-serif text-2xl text-ink">Pay WhisperFlow</DialogTitle>
+              <DialogTitle className="font-serif text-2xl text-ink">{plan === "card" ? "Update your card" : "Pay WhisperFlow"}</DialogTitle>
               <DialogDescription className="text-ink">
-                {charge.label}. <span className="font-semibold">{money(charge.cents)} today.</span>
+                {plan === "card" ? (
+                  "Nothing is charged now. The next renewal uses this card."
+                ) : (
+                  <>
+                    {charge.label}. <span className="font-semibold">{money(charge.cents)} today.</span>
+                  </>
+                )}
               </DialogDescription>
             </DialogHeader>
 
@@ -170,7 +198,7 @@ export function CheckoutDialog() {
 
               <div className="flex flex-wrap gap-3">
                 <Button type="submit" size="lg" disabled={busy}>
-                  {busy ? "Processing" : `Pay ${money(charge.cents)}`}
+                  {busy ? "Processing" : plan === "card" ? "Save card" : `Pay ${money(charge.cents)}`}
                 </Button>
                 <Button type="button" variant="quiet" className="h-12 px-5" onClick={close}>
                   Cancel
@@ -191,7 +219,7 @@ export function CheckoutDialog() {
           <AlertDialogHeader className="text-left">
             <AlertDialogTitle className="font-serif text-2xl text-ink">Confirm with your bank</AlertDialogTitle>
             <AlertDialogDescription className="text-muted-foreground">
-              Test bank. Approve or fail the {money(charge.cents)} payment to WhisperFlow.
+              {plan === "card" ? "Test bank. Approve or fail saving this card for WhisperFlow." : `Test bank. Approve or fail the ${money(charge.cents)} payment to WhisperFlow.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="gap-3">

@@ -82,6 +82,15 @@ export const CLIPS: Clip[] = [
     standard: "Sure, here's my calendar link.",
   },
   {
+    // step 10: two of the Tinroof team's shared terms (TEM-04)
+    id: "team-terms",
+    label: "Team terms",
+    durationMs: 3400,
+    raw: "um, the use auth token hook fails on staging e u again",
+    light: "The use auth token hook fails on staging e u again.",
+    standard: "The use auth token hook fails on staging e u again.",
+  },
+  {
     id: "short",
     label: "Short one",
     durationMs: 1600,

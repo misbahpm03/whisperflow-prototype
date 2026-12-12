@@ -26,7 +26,7 @@ export type Latest = {
   /** DIC-01: what your dictionary replaced */
   dict: Replacement[];
   /** DIC-03: snippets that expanded */
-  snippets: { cue: string; text: string }[];
+  snippets: { cue: string; text: string; team?: boolean }[];
   /** SUP-03 */
   reported?: boolean;
   status: HistoryStatus;
@@ -87,10 +87,23 @@ export function ResultCard({
             Snippet: {latest.snippets.map((x) => `\u201c${x.cue}\u201d`).join(", ")} became your saved text.
           </p>
         )}
-        {latest.dict.length > 0 && (
+        {latest.dict.some((d) => d.team) && (
+          <p className="text-sm text-ink">
+            From your team:{" "}
+            {latest.dict
+              .filter((d) => d.team)
+              .map((d, i) => (
+                <span key={i}>
+                  {i > 0 && ", "}
+                  &ldquo;{d.from}&rdquo; became <span className="rounded-sm bg-success/15 px-1 font-medium">{d.to}</span>
+                </span>
+              ))}
+          </p>
+        )}
+        {latest.dict.some((d) => !d.team) && (
           <p className="text-sm text-ink">
             From your dictionary:{" "}
-            {latest.dict.map((d, i) => (
+            {latest.dict.filter((d) => !d.team).map((d, i) => (
               <span key={i}>
                 {i > 0 && ", "}
                 &ldquo;{d.from}&rdquo; became <span className="rounded-sm bg-[#d9e8f6] px-1 font-medium">{d.to}</span>

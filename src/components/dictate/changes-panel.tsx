@@ -29,7 +29,7 @@ export function ChangesPanel({
   /** DIC-01: words your dictionary put in, marked "From your dictionary" */
   dict?: Replacement[];
   /** DIC-03: snippet text, marked "Snippet" */
-  snippets?: { cue: string; text: string }[];
+  snippets?: { cue: string; text: string; team?: boolean }[];
   onReinsert: (text: string) => void;
   reinsertLabel?: string;
 }) {
@@ -38,8 +38,13 @@ export function ChangesPanel({
   const edit = useId();
   const diff = useMemo(() => diffWords(raw, final), [raw, final]);
   const guardKeys = useMemo(() => new Set(guarded.flatMap((g) => g.text.split(/\s+/).map(key))), [guarded]);
-  const dictKeys = useMemo(() => new Set(dict.flatMap((d) => d.to.split(/\s+/).map(key))), [dict]);
-  const snipWords = useMemo(() => new Set(snippets.flatMap((x) => x.text.split(/\s+/).filter(Boolean))), [snippets]);
+  const dictKeys = useMemo(() => new Set(dict.filter((d) => !d.team).flatMap((d) => d.to.split(/\s+/).map(key))), [dict]);
+  // TEM-04: words that came from the team's shared terms or snippets
+  const teamKeys = useMemo(
+    () => new Set([...dict.filter((d) => d.team).flatMap((d) => d.to.split(/\s+/)), ...snippets.filter((x) => x.team).flatMap((x) => x.text.split(/\s+/))].map(key)),
+    [dict, snippets]
+  );
+  const snipWords = useMemo(() => new Set(snippets.filter((x) => !x.team).flatMap((x) => x.text.split(/\s+/).filter(Boolean))), [snippets]);
   const isSnip = (w: string) => snipWords.has(w) || snipWords.has(w.replace(/[.,!?]$/, ""));
 
   const pick = (v: "raw" | "clean") => {
@@ -53,7 +58,8 @@ export function ChangesPanel({
       <p className="text-sm text-muted-foreground">
         {diff.removed} removed, {diff.changed} changed, {diff.added} added. Guarded words are underlined in green.
         {dict.length > 0 && " Words in blue are from your dictionary."}
-        {snippets.length > 0 && " Text with a dashed outline is a snippet."}
+        {snippets.some((x) => !x.team) && " Text with a dashed outline is a snippet."}
+        {teamKeys.size > 0 && " Words in green are from your team."}
       </p>
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         <div>
@@ -84,16 +90,23 @@ export function ChangesPanel({
             {diff.clean.map((w, i) => (
               <span key={i}>
                 <span
-                  title={isSnip(w.text) ? "Snippet" : dictKeys.has(key(w.text)) ? "From your dictionary" : undefined}
+                  title={teamKeys.has(key(w.text)) ? "From your team" : isSnip(w.text) ? "Snippet" : dictKeys.has(key(w.text)) ? "From your dictionary" : undefined}
                   className={cn(
                     (w.status === "changed" || w.status === "added") && "rounded-sm bg-amber-soft",
                     dictKeys.has(key(w.text)) && "rounded-sm bg-[#d9e8f6] px-0.5",
                     isSnip(w.text) && "rounded-sm px-0.5 outline-1 outline-ink/50 outline-dashed",
+                    teamKeys.has(key(w.text)) && "rounded-sm bg-success/15 px-0.5",
                     guardClass(w.text)
                   )}
                 >
                   {w.text}
-                  {isSnip(w.text) ? <span className="sr-only"> (snippet)</span> : dictKeys.has(key(w.text)) && <span className="sr-only"> (from your dictionary)</span>}
+                  {teamKeys.has(key(w.text)) ? (
+                    <span className="sr-only"> (from your team)</span>
+                  ) : isSnip(w.text) ? (
+                    <span className="sr-only"> (snippet)</span>
+                  ) : (
+                    dictKeys.has(key(w.text)) && <span className="sr-only"> (from your dictionary)</span>
+                  )}
                 </span>{" "}
               </span>
             ))}

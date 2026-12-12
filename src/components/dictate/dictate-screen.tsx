@@ -21,6 +21,8 @@ import { playTone } from "@/lib/sound";
 import { SoftLanding, useWeekly } from "@/components/usage/usage";
 import { useAccount, useAppStore } from "@/lib/store";
 import { effectiveRule, ruleLine } from "@/lib/rules";
+import { activeTeamExtras } from "@/lib/team";
+import { now } from "@/lib/clock";
 import { Switch } from "@/components/settings/parts";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
@@ -69,6 +71,8 @@ export function DictateScreen() {
   const micName = MICS.find((m) => m.id === settings.mic.selected)?.name ?? "Built-in microphone";
   const defaultLevel = account?.settings.cleanupLevel ?? "standard";
   const snippets = account!.snippets;
+  // TEM-04: the team's shared terms and snippets, after the person's own
+  const teamShared = activeTeamExtras(account!.team, { terms: account!.dictionary, snippets: account!.snippets }, now());
   const hotkeys = account!.settings.hotkeys;
 
   const [clipId, setClipId] = useState(CLIPS[0].id);
@@ -115,8 +119,8 @@ export function DictateScreen() {
   const lastTap = useRef(0);
   const ignoreUp = useRef(false);
   const shortTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const live = useRef({ phase, clipId, promptClipId, app, fields, cursor, level, latest, lastInsert, consent, dictionary, settings, blocked, atLimit, snippets, rule, blockMsg, demoStop });
-  live.current = { phase, clipId, promptClipId, app, fields, cursor, level, latest, lastInsert, consent, dictionary, settings, blocked, atLimit, snippets, rule, blockMsg, demoStop };
+  const live = useRef({ phase, clipId, promptClipId, app, fields, cursor, level, latest, lastInsert, consent, dictionary, settings, blocked, atLimit, snippets, rule, blockMsg, demoStop, teamShared });
+  live.current = { phase, clipId, promptClipId, app, fields, cursor, level, latest, lastInsert, consent, dictionary, settings, blocked, atLimit, snippets, rule, blockMsg, demoStop, teamShared };
   const timers = useRef<{ tick?: ReturnType<typeof setInterval>; process?: ReturnType<typeof setTimeout>; rest?: ReturnType<typeof setTimeout> }>({});
   const pressedAt = useRef(0);
   const holding = useRef(false);
@@ -148,8 +152,8 @@ export function DictateScreen() {
   /** Finish a dictation: clean-up, guard, silence filter, insert or keep, history. */
   const finish = useCallback(
     (clip: Clip, mode: "dictation" | "file") => {
-      const { level, app, dictionary, snippets } = live.current;
-      const r = processClip(clip, level, dictionary, snippets);
+      const { level, app, dictionary, snippets, teamShared } = live.current;
+      const r = processClip(clip, level, dictionary, snippets, teamShared);
       if (r.silent) {
         show("silent", "Didn't hear anything. Nothing was inserted.", 2600);
         return;

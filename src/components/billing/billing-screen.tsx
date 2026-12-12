@@ -1,7 +1,9 @@
 "use client";
 
 import { UsageMeter } from "@/components/usage/usage";
+import { TeamBilling } from "@/components/team/team-billing";
 import { useId, useState } from "react";
+import Link from "next/link";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,7 +14,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -57,6 +59,7 @@ export function BillingScreen() {
 
   if (!account) return null;
   const b = account.billing;
+  const ownsTeam = account.team?.members.find((m) => m.you)?.role === "owner";
   const pro = hasPro(b, clock);
   const expired = trialExpired(b, clock);
   const refundable = refundCheck(b, clock);
@@ -133,6 +136,13 @@ export function BillingScreen() {
         </div>
       )}
 
+      {/* BIL-10: the owner pays for the team */}
+      {ownsTeam && (
+        <div className="mt-8">
+          <TeamBilling team={account.team!} canPay />
+        </div>
+      )}
+
       {expired && (
         <Card className="mt-8 gap-3 border-0 bg-[#f6e3c6] px-6 py-6 ring-1 ring-amber/40 sm:px-8">
           <h2 className="font-serif text-2xl text-ink">Your 14-day trial has ended</h2>
@@ -183,6 +193,12 @@ export function BillingScreen() {
             <Button type="button" size="lg" onClick={() => openCheckout(b.plan ?? "pro_monthly")}>
               Update card
             </Button>
+          )}
+          {/* BIL-04 */}
+          {(b.card || b.payments.length > 0 || ownsTeam) && (
+            <Link href="/billing/portal" className={cn(buttonVariants({ variant: "quiet" }), "h-12 px-5")}>
+              Manage billing
+            </Link>
           )}
         </div>
         {b.status === "free" && b.trialUsed && !expired && <p className="text-sm text-muted-foreground">Your free trial is used. Pick a plan below to get Pro.</p>}

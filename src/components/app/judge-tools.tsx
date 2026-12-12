@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { useRouter } from "next/navigation";
-import { failNextRenewal } from "@/lib/billing";
+import { failNextRenewal, teamStatus } from "@/lib/billing";
 import { addWords, weeklyWords } from "@/lib/usage";
 import { now } from "@/lib/clock";
 import { cn } from "@/lib/utils";
@@ -32,13 +32,19 @@ export function JudgeTools() {
   /** BIL-03: move the demo clock to the moment the trial ends. */
   const jumpToTrialEnd = () => {
     const b = billingOf();
-    if (b?.status !== "trialing" || !b.trialEnd) {
-      return notify.info("No trial running", { description: "Start the 14-day trial on Plan and billing first." });
+    const st = useAppStore.getState();
+    const team = st.session ? st.accounts[st.session]?.team : null;
+    // the personal trial first; otherwise a team's 14-day trial (BIL-10)
+    const personal = b?.status === "trialing" && b.trialEnd && new Date(b.trialEnd) > now() ? b.trialEnd : null;
+    const teamEnd = team && teamStatus(team.sub, now()) === "trialing" ? team.sub.trialEnd : null;
+    const end = personal ?? teamEnd;
+    if (!end) {
+      return notify.info("No trial running", { description: "Start the 14-day trial on Plan and billing, or create a team, first." });
     }
-    const days = Math.max(0, Math.ceil((new Date(b.trialEnd).getTime() - now().getTime()) / 864e5));
+    const days = Math.max(0, Math.ceil((new Date(end).getTime() - now().getTime()) / 864e5));
     setClockOffset(clockDays + days);
-    router.push("/billing");
-    notify.info("It's day 14 of the trial", { description: `The demo clock moved ${days} days ahead.` });
+    router.push(personal ? "/billing" : "/team");
+    notify.info(personal ? "It's day 14 of the trial" : "It's day 14 of the team trial", { description: `The demo clock moved ${days} days ahead.` });
   };
 
   /** LIM-01: raise this week's count by 250 words (from 1,200: 1,450, 1,700, 1,950, 2,200). */

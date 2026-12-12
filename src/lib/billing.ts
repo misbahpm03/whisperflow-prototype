@@ -27,7 +27,13 @@ export type BillingState = {
   cancelReason: { reason: string; note: string } | null;
   /** why the account last dropped to Free, for the notice on /billing */
   droppedBecause: "trial" | "payment" | "canceled" | "refund" | null;
+  /** BIL-04: the saved test card and the details printed on invoices */
+  card: SavedCard | null;
+  details: BillingDetails;
 };
+
+export type SavedCard = { brand: string; last4: string; expiry: string };
+export type BillingDetails = { company: string; address: string; country: string; taxId: string };
 
 const DAY = 864e5;
 export const TRIAL_DAYS = 14;
@@ -54,6 +60,8 @@ export const FREE: BillingState = {
   payments: [],
   cancelReason: null,
   droppedBecause: null,
+  card: null,
+  details: { company: "", address: "", country: "", taxId: "" },
 };
 
 /** Whole days left until a date, rounded up (0 once it has passed). */
@@ -130,7 +138,7 @@ export function resolve(b: BillingState, now: Date): BillingState {
   return b;
 }
 
-/** The seed of the Pro account: on Pro, billed annually, first paid 20 days ago (outside the refund window). */
+/** The seed of the Pro account: two months of Pro monthly, then Pro billed annually 20 days ago. Three invoices. */
 export function seedPro(now: Date): BillingState {
   const paidAt = addDays(now, -20);
   return {
@@ -139,11 +147,124 @@ export function seedPro(now: Date): BillingState {
     plan: "pro_annual",
     trialUsed: true,
     periodEnd: iso(addMonths(paidAt, 12)),
-    payments: [{ id: "seed-pay-1", at: iso(paidAt), description: "Pro, billed annually ($12 a month)", cents: 14400, kind: "payment", status: "paid" }],
+    card: { brand: "Visa", last4: "4242", expiry: "12/30" },
+    payments: [
+      { id: "seed-pay-3", at: iso(paidAt), description: "Pro, billed annually ($12 a month)", cents: 14400, kind: "payment", status: "paid" },
+      { id: "seed-pay-2", at: iso(addDays(now, -50)), description: "Pro, monthly", cents: 1500, kind: "payment", status: "paid" },
+      { id: "seed-pay-1", at: iso(addDays(now, -80)), description: "Pro, monthly", cents: 1500, kind: "payment", status: "paid" },
+    ],
   };
 }
 
-export const money = (cents: number) => `${cents < 0 ? "-" : ""}$${(Math.abs(cents) / 100).toFixed(2)}`;
+// ---------- BIL-04: card, invoices and billing details
+
+export const cardBrand = (number: string) => {
+  const d = number.replace(/\D/g, "");
+  return d.startsWith("4") ? "Visa" : /^5[1-5]/.test(d) ? "Mastercard" : /^3[47]/.test(d) ? "American Express" : "Card";
+};
+export const savedCard = (number: string, expiry: string): SavedCard => ({ brand: cardBrand(number), last4: number.replace(/\D/g, "").slice(-4), expiry });
+
+export type Invoice = { id: string; number: string; at: string; description: string; cents: number; status: "Paid" | "Refunded" | "Credit" };
+
+/** Every payment, refund and team line as an invoice, numbered in date order. */
+export function invoices(b: BillingState, teamLines: TeamLine[] = []): Invoice[] {
+  const rows = [
+    ...b.payments.filter((p) => p.status !== "failed").map((p) => ({ id: p.id, at: p.at, description: p.description, cents: p.cents, status: (p.kind === "refund" ? "Refunded" : p.status === "refunded" ? "Refunded" : "Paid") as Invoice["status"] })),
+    ...teamLines.map((l) => ({ id: l.id, at: l.at, description: l.description, cents: l.cents, status: (l.cents < 0 ? "Credit" : "Paid") as Invoice["status"] })),
+  ].sort((x, y) => x.at.localeCompare(y.at));
+  return rows.map((r, i) => ({ ...r, number: `WF-${new Date(r.at).getFullYear()}-${String(i + 1).padStart(4, "0")}` })).reverse();
+}
+
+const EU = ["AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "EL", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE"];
+export const COUNTRIES: { code: string; name: string }[] = [
+  { code: "BD", name: "Bangladesh" },
+  { code: "DE", name: "Germany" },
+  { code: "FR", name: "France" },
+  { code: "NL", name: "Netherlands" },
+  { code: "IE", name: "Ireland" },
+  { code: "EL", name: "Greece" },
+  { code: "GB", name: "United Kingdom" },
+  { code: "US", name: "United States" },
+];
+
+/** Why a tax ID doesn't fit the country, or null. Empty is fine: a tax ID is optional. */
+export function taxIdProblem(country: string, taxId: string): string | null {
+  const t = taxId.replace(/[\s.-]/g, "").toUpperCase();
+  if (!t) return null;
+  if (EU.includes(country)) {
+    if (!/^[A-Z]{2}[0-9A-Z]{8,12}$/.test(t)) return "An EU VAT number is the country code and 8 to 12 letters or digits, like DE123456789.";
+    if (t.slice(0, 2) !== country) return `A VAT number for this country starts with ${country}.`;
+    return null;
+  }
+  if (country === "GB") return /^GB(\d{9}|\d{12})$/.test(t) ? null : "A UK VAT number is GB and 9 digits, like GB123456789.";
+  if (country === "US") return /^\d{9}$/.test(t) ? null : "A US EIN is 9 digits, like 12-3456789.";
+  return /^[0-9A-Z]{5,20}$/.test(t) ? null : "Use 5 to 20 letters or digits.";
+}
+
+// ---------- BIL-10: the team subscription. Seats are active members; invites are free until accepted.
+
+export const SEAT_YEAR_CENTS = 21600; // $18 a seat a month, billed annually
+export const TEAM_TRIAL_DAYS = 14;
+export const TEAM_GRACE_DAYS = 3;
+
+export type TeamLine = { id: string; at: string; description: string; cents: number };
+export type TeamSub = {
+  /** trialing until trialEnd, then 3 days of grace, then paused; active once billing is added */
+  plan: "trial" | "paid";
+  trialEnd: string | null;
+  periodStart: string | null;
+  periodEnd: string | null;
+  /** removed seats: money off the next invoice, never a refund */
+  creditCents: number;
+  lines: TeamLine[];
+};
+export type TeamStatus = "trialing" | "grace" | "paused" | "active";
+
+export const newTeamSub = (now: Date): TeamSub => ({ plan: "trial", trialEnd: iso(addDays(now, TEAM_TRIAL_DAYS)), periodStart: null, periodEnd: null, creditCents: 0, lines: [] });
+
+export function teamStatus(sub: TeamSub, now: Date): TeamStatus {
+  if (sub.plan === "paid") return "active";
+  const end = new Date(sub.trialEnd ?? 0).getTime();
+  if (now.getTime() < end) return "trialing";
+  if (now.getTime() < end + TEAM_GRACE_DAYS * DAY) return "grace";
+  return "paused";
+}
+
+export const teamGraceEnd = (sub: TeamSub) => (sub.trialEnd ? iso(addDays(new Date(sub.trialEnd), TEAM_GRACE_DAYS)) : null);
+
+/** A seat for the rest of the period: $216 times the days left over 365, rounded to cents. */
+export function prorate(now: Date, periodEnd: string | null): number {
+  if (!periodEnd) return 0;
+  const days = Math.max(0, Math.ceil((new Date(periodEnd).getTime() - now.getTime()) / DAY));
+  return Math.round((SEAT_YEAR_CENTS * days) / 365);
+}
+
+/** Add billing: the year starts now, every active seat is charged. */
+export function addTeamBilling(sub: TeamSub, seats: number, now: Date): TeamSub {
+  const line: TeamLine = { id: id(now, "team"), at: iso(now), description: `Team, ${seats} ${seats === 1 ? "seat" : "seats"}, billed annually`, cents: seats * SEAT_YEAR_CENTS };
+  return { ...sub, plan: "paid", periodStart: iso(now), periodEnd: iso(addMonths(now, 12)), creditCents: 0, lines: [line, ...sub.lines] };
+}
+
+/** An invite accepted mid-term: a prorated charge today. Free during the team trial. */
+export function seatAdded(sub: TeamSub, name: string, now: Date): TeamSub {
+  if (sub.plan !== "paid") return sub;
+  const cents = prorate(now, sub.periodEnd);
+  const days = Math.ceil((new Date(sub.periodEnd!).getTime() - now.getTime()) / DAY);
+  return { ...sub, lines: [{ id: id(now, "seat"), at: iso(now), description: `Seat added for ${name}, prorated for ${days} days`, cents }, ...sub.lines] };
+}
+
+/** A member removed or leaving mid-term: the unused part becomes a credit on the next invoice. */
+export function seatRemoved(sub: TeamSub, name: string, now: Date): TeamSub {
+  if (sub.plan !== "paid") return sub;
+  const cents = prorate(now, sub.periodEnd);
+  return { ...sub, creditCents: sub.creditCents + cents, lines: [{ id: id(now, "credit"), at: iso(now), description: `Seat removed for ${name}, credit at the next invoice`, cents: -cents }, ...sub.lines] };
+}
+
+/** What the next invoice will be: every active seat for a year, less credits. */
+export const nextTeamInvoice = (sub: TeamSub, seats: number) => Math.max(0, seats * SEAT_YEAR_CENTS - sub.creditCents);
+
+export const money = (cents: number) =>
+  `${cents < 0 ? "-" : ""}$${(Math.abs(cents) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export const longDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "";

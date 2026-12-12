@@ -14,11 +14,22 @@ export type Processed =
   | { silent: false; raw: string; cleaned: string; final: string; guard: GuardResult; dict: Replacement[]; snippets: SnippetUse[] };
 
 /** Clean-up level (OUT-04), silence filter (CAP-09), your dictionary (DIC-01), snippets (DIC-03), then the meaning guard (OUT-02). */
-export function processClip(clip: ClipText, level: Level, terms: DictTerm[] = [], snippets: Snippet[] = []): Processed {
+/** Team terms and snippets (TEM-04) run after the personal ones, so a personal spelling wins; they're marked team. */
+export function processClip(
+  clip: ClipText,
+  level: Level,
+  terms: DictTerm[] = [],
+  snippets: Snippet[] = [],
+  team: { terms: DictTerm[]; snippets: Snippet[] } = { terms: [], snippets: [] }
+): Processed {
   const cleaned = level === "off" ? clip.raw : level === "light" ? clip.light : clip.standard;
   if (isSilent(clip.raw, cleaned)) return { silent: true };
-  const dict = applyDictionary(cleaned, terms);
-  const snip = applySnippets(dict.text, snippets);
+  const own = applyDictionary(cleaned, terms);
+  const shared = applyDictionary(own.text, team.terms);
+  const dict = { text: shared.text, replaced: [...own.replaced, ...shared.replaced.map((r) => ({ ...r, team: true }))] };
+  const ownSnip = applySnippets(dict.text, snippets);
+  const teamSnip = applySnippets(ownSnip.text, team.snippets);
+  const snip = { text: teamSnip.text, used: [...ownSnip.used, ...teamSnip.used.map((u) => ({ ...u, team: true }))] };
   // Off inserts your words as heard (with your dictionary's spellings and snippets): nothing to guard
   const guard = level === "off" ? { text: snip.text, kept: [], guarded: [] } : applyGuard(clip.raw, snip.text);
   return { silent: false, raw: clip.raw, cleaned, final: guard.text, guard, dict: dict.replaced, snippets: snip.used };

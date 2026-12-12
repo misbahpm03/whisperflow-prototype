@@ -1,4 +1,6 @@
-// TEM-01 to TEM-03 and ADM-01: team roles, invites and totals. Plain module, no app imports.
+// TEM-01 to TEM-05 and ADM-01: team roles, invites, shared terms, leaving and totals. Plain module, no app imports.
+
+import { teamStatus, type TeamSub } from "./billing.ts";
 
 export type TeamRole = "owner" | "admin" | "member";
 export type Member = {
@@ -13,9 +15,24 @@ export type Member = {
   expiresAt?: string;
   /** the signed-in account */
   you?: boolean;
+  /** TEM-05: has a personal Pro plan to go back to */
+  ownPro?: boolean;
 };
 export type Totals = { words: number; activeUsers: number; topApps: { app: string; words: number }[]; minutesSaved: number };
-export type Team = { name: string; inviteCode: string; members: Member[]; terms: { term: string; soundsLike: string }[]; totals: Totals };
+export type SharedTerm = { id: string; term: string; soundsLike: string };
+export type SharedSnippet = { id: string; cue: string; text: string };
+export type Team = {
+  name: string;
+  inviteCode: string;
+  members: Member[];
+  /** TEM-04: everyone on the team gets these, after their own (personal wins on a clash) */
+  terms: SharedTerm[];
+  snippets: SharedSnippet[];
+  whoCanAdd: "everyone" | "admins";
+  totals: Totals;
+  /** BIL-10 */
+  sub: TeamSub;
+};
 
 export const INVITE_DAYS = 14;
 
@@ -81,3 +98,36 @@ export const accept = (team: Team, id: string, now: Date): Team => ({
 });
 
 export const ownerCount = (team: Team) => team.members.filter((m) => m.role === "owner").length;
+
+export const seats = (team: Team) => team.members.filter((m) => m.seat === "active").length;
+
+export const canAddShared = (team: Team, role: TeamRole) => team.whoCanAdd === "everyone" || canManage(role);
+
+/** TEM-05: why `actor` can't remove `target`, or null. */
+export function removeProblem(actor: TeamRole, target: Member): string | null {
+  if (!canManage(actor)) return "Only the owner and admins can remove people.";
+  if (target.role === "owner") return "The owner can't be removed. Make someone else owner first.";
+  if (target.you) return "Use Leave team to leave.";
+  return null;
+}
+
+export const leaveProblem = (me: Member) => (me.role === "owner" ? "The owner can't leave. Make someone else owner first, then leave." : null);
+
+export const removeMember = (team: Team, id: string): Team => ({ ...team, members: team.members.filter((m) => m.id !== id) });
+
+/** Terms and snippets from the team, minus any a person already has (their own spelling wins). */
+export function teamExtras(team: Team, own: { terms: { term: string; soundsLike: string }[]; snippets: { cue: string }[] }) {
+  const lc = (x: string) => x.trim().toLowerCase();
+  const ownTerms = new Set(own.terms.flatMap((t) => [lc(t.term), lc(t.soundsLike)]).filter(Boolean));
+  const ownCues = new Set(own.snippets.map((x) => lc(x.cue)));
+  return {
+    terms: team.terms.filter((t) => !ownTerms.has(lc(t.term)) && !(t.soundsLike && ownTerms.has(lc(t.soundsLike)))),
+    snippets: team.snippets.filter((x) => !ownCues.has(lc(x.cue))),
+  };
+}
+
+/** What the Dictate pipeline adds for a team member: nothing while the team is paused. */
+export function activeTeamExtras(team: Team | null, own: Parameters<typeof teamExtras>[1], now: Date) {
+  if (!team || teamStatus(team.sub, now) === "paused") return { terms: [], snippets: [] };
+  return teamExtras(team, own);
+}

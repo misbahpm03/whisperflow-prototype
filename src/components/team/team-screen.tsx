@@ -15,12 +15,14 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { hasPro } from "@/lib/billing";
+import { hasPro, money, newTeamSub, prorate, seatAdded, teamStatus } from "@/lib/billing";
+import { TeamBilling } from "@/components/team/team-billing";
+import { LeavePanel, SharedPanel, useRemove } from "@/components/team/team-shared";
 import { now, useNow } from "@/lib/clock";
 import { targetLabel } from "@/lib/mock/targets";
 import { notify } from "@/lib/notify";
 import { useAccount, useAppStore } from "@/lib/store";
-import { accept, canManage, invite, parseInvites, roleChangeProblem, setRole, type Member, type Team, type TeamRole } from "@/lib/team";
+import { accept, canManage, invite, parseInvites, removeProblem, roleChangeProblem, setRole, type Member, type Team, type TeamRole } from "@/lib/team";
 import { historyWords, minutesSaved, weekStart } from "@/lib/usage";
 import { cn } from "@/lib/utils";
 
@@ -69,6 +71,7 @@ export function TeamScreen() {
   const myRole: TeamRole = viewAsMember ? "member" : me.role;
   const manager = canManage(myRole);
   const owner = team.members.find((m) => m.role === "owner")!;
+  const status = teamStatus(team.sub, clock);
 
   return (
     <div className="max-w-5xl space-y-6">
@@ -93,22 +96,21 @@ export function TeamScreen() {
         </p>
       )}
 
+      {manager ? (
+        <TeamBilling team={team} canPay />
+      ) : (
+        status !== "active" &&
+        status !== "trialing" && (
+          <p role="status" className="rounded-xl bg-[#f6e3c6] px-4 py-3 text-sm text-ink ring-1 ring-amber/40">
+            {status === "grace" ? "The team trial ended. Ask the owner to add billing to keep the team." : "The team is paused. You're on your own plan for now."}
+          </p>
+        )
+      )}
       {manager && <UsagePanel team={team} />}
       {manager && <InvitePanel team={team} />}
       <MembersTable team={team} myRole={myRole} />
-
-      <Panel title="Shared dictionary" intro="Terms everyone on the team gets. Adding and editing them comes in the next build step.">
-        <ul className="flex flex-wrap gap-2">
-          {team.terms.map((t) => (
-            <li key={t.term} className="rounded-lg bg-sky px-3 py-1.5 font-mono text-sm text-ink ring-1 ring-line">
-              {t.term}
-            </li>
-          ))}
-        </ul>
-      </Panel>
-      <Panel title="Leave or remove" intro="Removing a member or leaving the team comes in the next build step. Their history stays on their device.">
-        {null}
-      </Panel>
+      <SharedPanel team={team} myRole={myRole} />
+      {(!manager || me.role === "admin") && <LeavePanel team={team} me={me} />}
     </div>
   );
 }
@@ -137,6 +139,10 @@ function CreateTeam() {
       inviteCode: `${n.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Math.random().toString(36).slice(2, 8)}`,
       members: [{ id: "m-you", name: "You", email: account.email, role: "owner", seat: "active", lastActive: t.toISOString(), you: true }],
       terms: [],
+      snippets: [],
+      whoCanAdd: "everyone",
+      // BIL-10: a new team gets 14 days free
+      sub: newTeamSub(t),
       totals: {
         words,
         activeUsers: 1,
@@ -145,7 +151,7 @@ function CreateTeam() {
       },
     };
     updateTeam(() => team);
-    notify.success(`${n} is ready`, { description: "You're the owner. Invite your teammates next." });
+    notify.success(`${n} is ready`, { description: "You're the owner, and your 14-day team trial starts now. Invite your teammates next." });
   };
 
   return (
@@ -297,6 +303,9 @@ function MembersTable({ team, myRole }: { team: Team; myRole: TeamRole }) {
   const [sort, setSort] = useState<{ by: "name" | "lastActive"; dir: 1 | -1 }>({ by: "name", dir: 1 });
   const [transfer, setTransfer] = useState<Member | null>(null);
   const [say, setSay] = useState("");
+  const [removing, setRemoving] = useState<Member | null>(null);
+  const remove = useRemove();
+  const paid = team.sub.plan === "paid";
 
   const rows = useMemo(() => {
     const v = (m: Member) => (sort.by === "name" ? m.name.toLowerCase() : m.lastActive ? new Date(m.lastActive).getTime() : -Infinity);
@@ -330,7 +339,7 @@ function MembersTable({ team, myRole }: { team: Team; myRole: TeamRole }) {
 
   return (
     <div className="overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full min-w-[46rem] text-sm">
           <caption className="px-5 pt-5 pb-3 text-left sm:px-6">
             <span className="block font-serif text-2xl text-ink">Members and seats</span>
@@ -349,6 +358,11 @@ function MembersTable({ team, myRole }: { team: Team; myRole: TeamRole }) {
                 Seat
               </th>
               {header("lastActive", "Last active")}
+              {canManage(myRole) && (
+                <th scope="col" className="px-3 py-2 pr-6 text-left font-medium text-ink">
+                  <span className="sr-only">Remove</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
@@ -390,14 +404,21 @@ function MembersTable({ team, myRole }: { team: Team; myRole: TeamRole }) {
                     ) : (
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                         <span className="text-ink">Invited, expires {day(m.expiresAt!)}</span>
+                        {/* BIL-10: invites cost nothing until accepted; then the seat is prorated */}
+                        <span className="w-full text-muted-foreground">
+                          {paid ? `Accepting adds ${money(prorate(clock, team.sub.periodEnd))} today for the rest of this period.` : "Free during the team trial."}
+                        </span>
                         <button
                           type="button"
                           className="m-link min-h-11 text-left text-ink"
                           aria-label={`Accept as ${m.name} (demo)`}
                           onClick={() => {
-                            updateTeam((t) => (t ? accept(t, m.id, now()) : t));
+                            const cost = paid ? prorate(now(), team.sub.periodEnd) : 0;
+                            updateTeam((t) => (t ? { ...accept(t, m.id, now()), sub: seatAdded(t.sub, m.name, now()) } : t));
                             setSay(`${m.name} joined the team.`);
-                            notify.success(`${m.name} joined ${team.name}`);
+                            notify.success(`${m.name} joined ${team.name}`, {
+                              description: cost ? `A seat was added: ${money(cost)} today, on your next invoice list.` : "No charge during the team trial.",
+                            });
                           }}
                         >
                           Accept as this person (demo)
@@ -406,6 +427,15 @@ function MembersTable({ team, myRole }: { team: Team; myRole: TeamRole }) {
                     )}
                   </td>
                   <td className="px-3 py-3 pr-6 whitespace-nowrap text-ink">{m.seat === "invited" ? "Not yet" : ago(m.lastActive, clock)}</td>
+                  {canManage(myRole) && (
+                    <td className="px-3 py-3 pr-6">
+                      {!removeProblem(myRole, m) && (
+                        <button type="button" className="m-link min-h-11 text-ink" aria-label={`Remove ${m.name}`} onClick={() => setRemoving(m)}>
+                          {m.seat === "invited" ? "Cancel invite" : "Remove"}
+                        </button>
+                      )}
+                    </td>
+                  )}
                 </tr>
               );
             })}
@@ -415,6 +445,39 @@ function MembersTable({ team, myRole }: { team: Team; myRole: TeamRole }) {
       <p aria-live="polite" className="sr-only">
         {say}
       </p>
+
+      <AlertDialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)}>
+        <AlertDialogContent className="bg-surface p-6 sm:max-w-md">
+          <AlertDialogHeader className="text-left">
+            <AlertDialogTitle className="font-serif text-2xl text-ink">
+              {removing?.seat === "invited" ? `Cancel the invite for ${removing?.name}?` : `Remove ${removing?.name}?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-muted-foreground">
+              {removing?.seat === "invited"
+                ? "The invite stops working. Nothing was billed for it."
+                : `${removing?.name} goes back to ${removing?.ownPro ? "their own Pro plan" : "Free"}. Their history stays with them on their device. ${
+                    paid ? `This frees a seat: a credit of ${money(prorate(clock, team.sub.periodEnd))} applies at the next invoice. It isn't refunded.` : "No charge changes during the team trial."
+                  }`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-3">
+            <AlertDialogCancel variant="quiet" size="lg">
+              Keep {removing?.seat === "invited" ? "the invite" : "them"}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              size="lg"
+              onClick={() => {
+                if (!removing) return;
+                remove(removing);
+                setSay(`${removing.name} ${removing.seat === "invited" ? "invite canceled" : "was removed"}.`);
+                setRemoving(null);
+              }}
+            >
+              {removing?.seat === "invited" ? "Cancel invite" : "Remove"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={!!transfer} onOpenChange={(o) => !o && setTransfer(null)}>
         <AlertDialogContent className="bg-surface p-6 sm:max-w-md">

@@ -156,6 +156,24 @@ export function DictionaryPanel() {
           )
         )}
       </ul>
+      {/* TEM-04: the team's shared terms, read-only here; they're edited on Team */}
+      {account!.team && account!.team.terms.length > 0 && (
+        <div className="mt-6 border-t border-line pt-5">
+          <h3 className="text-sm font-medium text-ink">
+            From {account!.team.name} <span className="ml-1 rounded-full bg-success/15 px-2 py-0.5 text-xs font-semibold text-success">Team</span>
+          </h3>
+          <p className="mt-1 text-sm text-muted-foreground">Shared with your team. They apply after your own words, so your spelling wins.</p>
+          <ul className="mt-2 divide-y divide-line">
+            {account!.team.terms.map((t) => (
+              <li key={t.id} className="flex flex-wrap items-center gap-2 py-2">
+                <span className="font-mono font-medium text-ink">{t.term}</span>
+                {t.soundsLike && <span className="text-sm text-muted-foreground">sounds like &ldquo;{t.soundsLike}&rdquo;</span>}
+                <span className="ml-auto rounded-full bg-success/15 px-2 py-0.5 text-xs font-semibold text-success">Team</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </Panel>
   );
 }

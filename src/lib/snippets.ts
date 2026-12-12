@@ -2,7 +2,7 @@
 // the meaning guard. Only the whole cue, word-bounded, expands, so "calendar" alone never does. Plain module.
 
 export type Snippet = { cue: string; text: string };
-export type SnippetUse = { cue: string; text: string };
+export type SnippetUse = { cue: string; text: string; team?: boolean };
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 

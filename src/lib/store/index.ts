@@ -18,6 +18,8 @@ import { emptyFields, type AppId } from "@/lib/mock/targets";
 
 export type ContactMessage = { id: string; at: string; message: string; plan: Plan; browser: string; appVersion: string };
 
+export type CheckoutFor = PlanId | "card" | "team_billing";
+
 export type Hotkeys = { record: string; pasteLast: string; prompt: string; command: string };
 /** PRV-06: asked once, before Prompt Mode first reads the editor */
 export type PromptConsent = "unset" | "allowed" | "denied";
@@ -132,8 +134,9 @@ type Store = Persisted & {
   /** apply a billing step (a pure function of src/lib/billing.ts) to the signed-in account */
   updateBilling: (fn: (b: BillingState) => BillingState) => void;
   /** the checkout dialog, opened from /billing, the trial-end card or the past-due banner */
-  checkoutFor: PlanId | null;
-  openCheckout: (plan: PlanId | null) => void;
+  /** a plan, "card" to update the saved card (BIL-04), or "team_billing" to add billing to the team (BIL-10) */
+  checkoutFor: CheckoutFor | null;
+  openCheckout: (plan: CheckoutFor | null) => void;
   setDemoOffline: (on: boolean) => void;
   setDictate: (fn: (d: DictateState) => Partial<DictateState>) => void;
   /** put text at the end of a Dictate field, as a dictation lands at the cursor (INS-01) */
@@ -348,6 +351,9 @@ export const useAppStore = create<Store>()(
                   rules: { ...seed.settings.rules, ...saved.settings?.rules },
                 },
                 dictate: { ...seed.dictate, ...saved.dictate },
+                billing: { ...seed.billing, ...saved.billing },
+                // a team saved before step 10 has no subscription or shared snippets: start it from the seed
+                team: saved.team === undefined ? seed.team : saved.team && !saved.team.sub ? seed.team : saved.team,
               }
             : saved;
         }

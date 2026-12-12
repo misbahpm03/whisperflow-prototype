@@ -11,6 +11,8 @@ import { notify } from "@/lib/notify";
 import { buildPrompt } from "@/lib/prompt";
 import { goalOnlyPrompt, type RerunKind } from "@/lib/rerun";
 import { effectiveRule } from "@/lib/rules";
+import { activeTeamExtras } from "@/lib/team";
+import { now } from "@/lib/clock";
 import { useAccount, useAppStore, type HistoryEntry } from "@/lib/store";
 
 // HIS-04: re-run one entry as Raw, Clean (today's level, dictionary, snippets and guard) or Prompt.
@@ -26,7 +28,7 @@ export function RerunPanel({ entry, kind, onClose }: { entry: HistoryEntry; kind
     // a seeded entry has no clip: its saved text stands in for the clip's levels
     const clip = findClip(entry.clipId) ?? { raw: entry.raw, light: entry.cleaned, standard: entry.cleaned };
     const clean = () => {
-      const r = processClip(clip, level, account.dictionary, account.snippets);
+      const r = processClip(clip, level, account.dictionary, account.snippets, activeTeamExtras(account.team, { terms: account.dictionary, snippets: account.snippets }, now()));
       return r.silent ? { text: entry.raw, dict: [], snippets: [] } : { text: r.final, dict: r.dict, snippets: r.snippets };
     };
     if (kind === "raw") return { text: entry.raw, dict: [], snippets: [], note: "Your words exactly as heard." };

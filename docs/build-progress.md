@@ -12,12 +12,12 @@ The scope numbers the stretch batches 9 to 19. This list numbers them 11 to 21, 
 | 2 | Dictation, Faithful diff and edit | CAP-01, CAP-02†, CAP-03, CAP-04, CAP-09, CAP-12, CAP-14, INS-01, INS-03, INS-04, OUT-01, OUT-02, OUT-03, OUT-04, SUP-03† | Done (CAP-02 and SUP-03 finished in step 9) |
 | 3 | History and recovery | HIS-01, HIS-02, HIS-03, HIS-04†, HIS-06, CAP-07, PLT-04 | Done (HIS-04 finished in step 9) |
 | 4 | Prompt Mode | CMD-01, CMD-02, CMD-03, OUT-07, PRV-06 | Done |
-| 5 | Billing with mock transactions | BIL-01, BIL-02, BIL-03, BIL-04†, BIL-05, BIL-06, BIL-08, BIL-10† | Done (6 of 8; BIL-04 and BIL-10 come in step 10) |
+| 5 | Billing with mock transactions | BIL-01, BIL-02, BIL-03, BIL-04†, BIL-05, BIL-06, BIL-08, BIL-10† | Done (BIL-04 and BIL-10 finished in step 10) |
 | 6 | Settings | SET-01, SET-02, SET-03, SET-04†, DIC-01, DIC-03†, PRV-01, PRV-03, PRV-04 | Done (SET-04 and DIC-03 finished in step 9) |
 | 7 | Onboarding | ONB-02, ONB-03, ONB-04, ONB-05, ONB-06† | Done (ONB-06 finished in step 9) |
-| 8 | Usage meter and team admin | LIM-01, LIM-02, LIM-03, LIM-04, TEM-01, TEM-02, TEM-03, TEM-04†, TEM-05†, ADM-01, ADM-02 | Done (9 of 11; TEM-04 and TEM-05 come in step 10) |
+| 8 | Usage meter and team admin | LIM-01, LIM-02, LIM-03, LIM-04, TEM-01, TEM-02, TEM-03, TEM-04†, TEM-05†, ADM-01, ADM-02 | Done (TEM-04 and TEM-05 finished in step 10) |
 | 9 | Finish † items, part 1 | CAP-02, SUP-03, HIS-04, ONB-06, SET-04, DIC-03 | Done |
-| 10 | Finish † items, part 2 | BIL-04, BIL-10, TEM-04, TEM-05 | Not started |
+| 10 | Finish † items, part 2 | BIL-04, BIL-10, TEM-04, TEM-05 | Done |
 | 11 | Stretch D: Privacy center | PRV-02, PRV-05, PRV-07, PRV-08, PRV-09, CAP-06 | Not started |
 | 12 | Stretch B: Smart output, insertion and reliability | OUT-05, OUT-06, OUT-08, INS-02, INS-05, INS-06, CAP-08 | Not started |
 | 13 | Stretch A: Prompt and Command Mode extras | CMD-04, CMD-05, CMD-06, CMD-07, CMD-08, INS-07 | Not started |
@@ -156,3 +156,13 @@ Done: CAP-02, SUP-03, HIS-04, ONB-06, SET-04, DIC-03. The step 9 and 10 rows wer
 - Per-app rules (SET-04): a Rules tab with default mode (Prompt only for Code editor and AI chat), clean-up level and "Turn dictation off" for each app. Dictate applies the rule on switching target and shows a line like "Rule for Email: Light clean-up". Dictation off blocks like the never-listen list with its own message. The onboarding defaults stay the fallback.
 - Snippets (DIC-03): a Snippets section on the Dictionary tab with three seeds (calendar link, address, standup template); add, edit, delete; a cue needs two words. The pipeline expands cues after the dictionary and before the guard, and the diff marks them "Snippet". New clip "Snippet cue".
 - `npm run check:logic` covers snippets, the 7-day audio rule, the goal-only prompt and the rules.
+
+### Step 10: Finish † items, part 2 (done)
+
+Done: BIL-04, BIL-10, TEM-04, TEM-05. With this step all 65 core features (steps 1 to 10) are done.
+
+- Billing portal (BIL-04), /billing/portal from "Manage billing", marked "Test mode portal". Payment method shows the saved test card and "Update card" reuses the checkout form and test cards (nothing is charged). Invoices: pro@ has 3 seed invoices (two months of Pro monthly, then annual), plus every payment, refund and team line made in the demo, numbered in date order, each with a Download button named for its invoice that saves an HTML invoice made in the browser. Billing details: company, address, country and tax ID with format checks (EU VAT with the country prefix, UK VAT, US EIN), saved and printed on downloads.
+- Team seat billing and trial (BIL-10), in `src/lib/billing.ts`: the team has its own subscription at $18 a seat a month billed annually; seats are active members and invites aren't billed until accepted. Accepting mid-term shows "Accepting adds $97.64 today for the rest of this period" first, then adds a prorated invoice line ($216 x days left / 365). A new team gets a 14-day trial with a countdown, then 3 days of grace with "Add billing to keep your team", then it's paused (nothing deleted, members on their own plans, shared terms stop) until "Add billing". Judge tools "Jump to day 14" moves a team trial on when no personal trial runs. Seats, price per seat, next invoice and period end show on /team for the owner and admins and on /billing for the owner.
+- Shared terms (TEM-04): 5 terms and 2 snippets on /team, with add, edit and delete, and "Who can add" (everyone or admins only) for the owner and admins; members see a read-only list. Dictate applies them after personal ones (personal wins on a clash) and marks them "From your team". Settings, Dictionary lists them read-only with a "Team" label. New clip "Team terms".
+- Leaving (TEM-05): the owner and admins remove people from the members table with a confirm that says where they go (Free, or their own Pro), that their history stays on their device, and the seat credit at the next invoice (not a refund). A member leaves from "Leave the team"; the owner has to make someone else owner first.
+- `npm run check:logic` covers invoices, tax IDs, proration, the team trial, grace and pause, seat credits, shared terms and the leave rules.
