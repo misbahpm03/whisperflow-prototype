@@ -36,8 +36,11 @@ export default function HelpPage() {
             Prompt Mode and your editor
           </h2>
           <p className="mt-3 mb-8 rounded-2xl bg-surface px-5 py-4 text-sm leading-relaxed text-ink ring-1 ring-line">
-            Prompt Mode asks once before it reads your editor. To change your answer, Settings will have a switch for it. In
-            this prototype, use Judge tools, then Reset demo data, and Prompt Mode asks again.
+            Prompt Mode asks once before it reads your editor. To change your answer, open{" "}
+            <a href="/settings#privacy" className="m-link">
+              Settings, Privacy
+            </a>{" "}
+            and choose Reset Prompt Mode consent. Prompt Mode asks again the next time.
           </p>
 
           <h2 id="contact-title" className="wf-eyebrow text-muted-foreground">

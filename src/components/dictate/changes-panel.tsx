@@ -3,6 +3,7 @@
 import { useId, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { diffWords } from "@/lib/diff";
+import type { Replacement } from "@/lib/dictionary";
 import type { Guarded } from "@/lib/guard";
 import { cn } from "@/lib/utils";
 
@@ -16,6 +17,7 @@ export function ChangesPanel({
   raw,
   final,
   guarded,
+  dict = [],
   onReinsert,
   reinsertLabel = "Re-insert",
 }: {
@@ -23,6 +25,8 @@ export function ChangesPanel({
   raw: string;
   final: string;
   guarded: Guarded[];
+  /** DIC-01: words your dictionary put in, marked "From your dictionary" */
+  dict?: Replacement[];
   onReinsert: (text: string) => void;
   reinsertLabel?: string;
 }) {
@@ -31,6 +35,7 @@ export function ChangesPanel({
   const edit = useId();
   const diff = useMemo(() => diffWords(raw, final), [raw, final]);
   const guardKeys = useMemo(() => new Set(guarded.flatMap((g) => g.text.split(/\s+/).map(key))), [guarded]);
+  const dictKeys = useMemo(() => new Set(dict.flatMap((d) => d.to.split(/\s+/).map(key))), [dict]);
 
   const pick = (v: "raw" | "clean") => {
     setUse(v);
@@ -42,6 +47,7 @@ export function ChangesPanel({
     <div id={id} className="border-t border-line px-6 py-5">
       <p className="text-sm text-muted-foreground">
         {diff.removed} removed, {diff.changed} changed, {diff.added} added. Guarded words are underlined in green.
+        {dict.length > 0 && " Words in blue are from your dictionary."}
       </p>
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         <div>
@@ -71,8 +77,16 @@ export function ChangesPanel({
           <p className="mt-2 rounded-xl bg-sky p-4 text-[15px] leading-7 text-ink">
             {diff.clean.map((w, i) => (
               <span key={i}>
-                <span className={cn((w.status === "changed" || w.status === "added") && "rounded-sm bg-amber-soft", guardClass(w.text))}>
+                <span
+                  title={dictKeys.has(key(w.text)) ? "From your dictionary" : undefined}
+                  className={cn(
+                    (w.status === "changed" || w.status === "added") && "rounded-sm bg-amber-soft",
+                    dictKeys.has(key(w.text)) && "rounded-sm bg-[#d9e8f6] px-0.5",
+                    guardClass(w.text)
+                  )}
+                >
                   {w.text}
+                  {dictKeys.has(key(w.text)) && <span className="sr-only"> (from your dictionary)</span>}
                 </span>{" "}
               </span>
             ))}

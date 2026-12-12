@@ -1,0 +1,96 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AppPanel } from "@/components/settings/app-panel";
+import { DictionaryPanel } from "@/components/settings/dictionary-panel";
+import { HotkeysPanel } from "@/components/settings/hotkeys-panel";
+import { MicPanel } from "@/components/settings/mic-panel";
+import { PrivacyPanel } from "@/components/settings/privacy-panel";
+import { useAccount } from "@/lib/store";
+import { cn } from "@/lib/utils";
+
+// Settings (build step 6). WAI-ARIA tabs with arrow keys; the tab lives in the URL hash so a refresh keeps it.
+// SET-04 per-app rules come later as a "Rules" tab after App.
+const TABS = [
+  { id: "hotkeys", label: "Hotkeys" },
+  { id: "mic", label: "Mic" },
+  { id: "app", label: "App" },
+  { id: "dictionary", label: "Dictionary" },
+  { id: "privacy", label: "Privacy" },
+] as const;
+type TabId = (typeof TABS)[number]["id"];
+
+const fromHash = (): TabId => {
+  const h = typeof location === "undefined" ? "" : location.hash.slice(1);
+  return TABS.find((t) => t.id === h)?.id ?? "hotkeys";
+};
+
+export function SettingsScreen() {
+  const account = useAccount();
+  const [tab, setTab] = useState<TabId>("hotkeys");
+  const [say, setSay] = useState("");
+  const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  useEffect(() => {
+    setTab(fromHash());
+    const onHash = () => setTab(fromHash());
+    addEventListener("hashchange", onHash);
+    return () => removeEventListener("hashchange", onHash);
+  }, []);
+
+  const select = (id: TabId, focus = false) => {
+    setTab(id);
+    history.replaceState(null, "", `#${id}`);
+    if (focus) refs.current[id]?.focus();
+  };
+  const onSay = useCallback((s: string) => setSay(s), []);
+
+  if (!account) return null;
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const i = TABS.findIndex((t) => t.id === tab);
+    const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TABS.length - 1 }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    select(TABS[(next + TABS.length) % TABS.length].id, true);
+  };
+
+  return (
+    <div className="max-w-3xl">
+      <h1 className="font-serif text-4xl text-ink">Settings</h1>
+      <div role="tablist" aria-label="Settings" onKeyDown={onKeyDown} className="mt-6 flex gap-1 overflow-x-auto rounded-full bg-[#dde8f3] p-1">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            ref={(el) => {
+              refs.current[t.id] = el;
+            }}
+            id={`tab-${t.id}`}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            aria-controls={`panel-${t.id}`}
+            tabIndex={tab === t.id ? 0 : -1}
+            onClick={() => select(t.id)}
+            className={cn(
+              "min-h-11 shrink-0 rounded-full px-4 text-sm font-medium transition-colors duration-150 sm:px-5",
+              tab === t.id ? "bg-ink text-sky" : "text-muted-foreground hover:text-ink"
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <div id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`} tabIndex={0} className="mt-6 rounded-2xl">
+        {tab === "hotkeys" && <HotkeysPanel onSay={onSay} />}
+        {tab === "mic" && <MicPanel />}
+        {tab === "app" && <AppPanel />}
+        {tab === "dictionary" && <DictionaryPanel />}
+        {tab === "privacy" && <PrivacyPanel />}
+      </div>
+      <p aria-live="polite" className="sr-only">
+        {say}
+      </p>
+    </div>
+  );
+}

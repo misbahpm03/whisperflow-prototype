@@ -16,6 +16,8 @@ import { notify } from "@/lib/notify";
 import { isOnlineNow } from "@/lib/online";
 import { buildPrompt } from "@/lib/prompt";
 import { isSilent } from "@/lib/silence";
+import { LISTEN_APPS, MICS } from "@/lib/mock/settings";
+import { playTone } from "@/lib/sound";
 import { useAccount, useAppStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
@@ -54,6 +56,9 @@ export function DictateScreen() {
   const insertText = useAppStore((s) => s.insertText);
   const setPromptConsent = useAppStore((s) => s.setPromptConsent);
   const consent = account?.settings.promptConsent ?? "unset";
+  const settings = account!.settings;
+  const dictionary = account!.dictionary;
+  const micName = MICS.find((m) => m.id === settings.mic.selected)?.name ?? "Built-in microphone";
   const level = account?.settings.cleanupLevel ?? "standard";
   const hotkeys = account!.settings.hotkeys;
 
@@ -80,8 +85,10 @@ export function DictateScreen() {
   const promptMeta = useRef<{ withContext: boolean; choices: Record<string, string> }>({ withContext: false, choices: {} });
 
   // refs so the key handlers and timers always see the current values
-  const live = useRef({ phase, clipId, promptClipId, app, fields, cursor, level, latest, lastInsert, consent });
-  live.current = { phase, clipId, promptClipId, app, fields, cursor, level, latest, lastInsert, consent };
+  // PRV-04: in an app on the never-listen list nothing is recorded, read or inserted
+  const blocked = settings.neverListen.includes(app);
+  const live = useRef({ phase, clipId, promptClipId, app, fields, cursor, level, latest, lastInsert, consent, dictionary, settings, blocked });
+  live.current = { phase, clipId, promptClipId, app, fields, cursor, level, latest, lastInsert, consent, dictionary, settings, blocked };
   const timers = useRef<{ tick?: ReturnType<typeof setInterval>; process?: ReturnType<typeof setTimeout>; rest?: ReturnType<typeof setTimeout> }>({});
   const pressedAt = useRef(0);
   const holding = useRef(false);
@@ -102,8 +109,8 @@ export function DictateScreen() {
   /** Put text at the simulated cursor of the active app (INS-01: once, final text only). */
   const insertAtCursor = useCallback(
     (text: string): AppId | null => {
-      const { app, cursor } = live.current;
-      if (!cursor[app]) return null;
+      const { app, cursor, blocked } = live.current;
+      if (blocked || !cursor[app]) return null;
       insertText(app, text);
       return app;
     },
@@ -113,8 +120,8 @@ export function DictateScreen() {
   /** Finish a dictation: clean-up, guard, silence filter, insert or keep, history. */
   const finish = useCallback(
     (clip: Clip, mode: "dictation" | "file") => {
-      const { level, app } = live.current;
-      const r = processClip(clip, level);
+      const { level, app, dictionary } = live.current;
+      const r = processClip(clip, level, dictionary);
       if (r.silent) {
         show("silent", "Didn't hear anything. Nothing was inserted.", 2600);
         return;
@@ -134,6 +141,7 @@ export function DictateScreen() {
         words: countWords(r.final),
         status,
         guardKept: r.guard.kept.length > 0,
+        dict: r.dict,
       });
       const appLabel = mode === "file" ? "File upload" : targetLabel(app);
       setPromptResult(null);
@@ -148,6 +156,7 @@ export function DictateScreen() {
         final: r.final,
         guarded: r.guard.guarded,
         kept: r.guard.kept,
+        dict: r.dict,
         status,
       });
       if (offline) {
@@ -211,6 +220,10 @@ export function DictateScreen() {
 
   const startRecording = useCallback((m: Mode = "dictation") => {
     if (holding.current || live.current.phase === "recording" || live.current.phase === "processing") return;
+    if (live.current.blocked) {
+      setAnnounce(`WhisperFlow doesn't listen in ${targetLabel(live.current.app)}.`);
+      return;
+    }
     if (m === "prompt") {
       if (!PROMPT_TARGETS.includes(live.current.app)) {
         setPromptHint(true);
@@ -229,6 +242,7 @@ export function DictateScreen() {
     holding.current = true;
     pressedAt.current = performance.now();
     setElapsed(0);
+    if (live.current.settings.behaviour.sounds) playTone("start");
     show("recording", m === "prompt" ? "Recording a prompt" : "Recording");
     timers.current.tick = setInterval(() => setElapsed(performance.now() - pressedAt.current), 100);
   }, [show]);
@@ -242,6 +256,7 @@ export function DictateScreen() {
       show("short", "Hold a little longer.", 1800);
       return;
     }
+    if (live.current.settings.behaviour.sounds) playTone("stop");
     show("processing", "Processing");
     if (mode.current === "prompt") {
       const pclip = findPromptClip(live.current.promptClipId) ?? PROMPT_CLIPS[0];
@@ -263,6 +278,7 @@ export function DictateScreen() {
   }, [show]);
 
   const pasteLast = useCallback(() => {
+    if (live.current.blocked) return notify.info(`WhisperFlow doesn't listen in ${targetLabel(live.current.app)}`, { description: "Nothing was pasted. Change it in Settings, Privacy." });
     const last = account?.history.find((h) => h.mode === "dictation" || h.mode === "file");
     if (!last) return notify.info("Nothing to paste yet", { description: "Dictate something first." });
     const target = insertAtCursor(last.final);
@@ -357,6 +373,7 @@ export function DictateScreen() {
   /** CMD-01 Insert: the whole prompt, once, at the cursor of the editor's agent chat or the AI chat. */
   const insertPrompt = (text: string) => {
     if (!promptResult) return;
+    if (blocked) return notify.info(`WhisperFlow doesn't listen in ${targetLabel(app)}`, { description: "Nothing was inserted." });
     if (!PROMPT_TARGETS.includes(app)) {
       return notify.error("Switch to Code editor or AI chat", "pasting-fails", { description: "A prompt goes into an AI tool's text field." });
     }
@@ -410,6 +427,16 @@ export function DictateScreen() {
   const recording = phase === "recording" && mode.current === "dictation";
   const recordingPrompt = phase === "recording" && mode.current === "prompt";
   const promptHere = PROMPT_TARGETS.includes(app);
+  const STATUS: Record<PillPhase, string> = {
+    idle: "Ready",
+    recording: mode.current === "prompt" ? "Recording a prompt" : "Recording",
+    processing: "Processing",
+    done: doneText,
+    cancelled: "Cancelled",
+    silent: "Didn't hear anything",
+    short: "Hold a little longer",
+  };
+  const blockedLabel = LISTEN_APPS.find((a) => a.id === app)?.label ?? targetLabel(app);
 
   return (
     <div className="max-w-6xl">
@@ -481,16 +508,23 @@ export function DictateScreen() {
             </p>
           </fieldset>
 
+          {blocked && (
+            <p role="status" className="rounded-xl bg-[#f6e3c6] px-4 py-3 text-sm font-medium text-ink ring-1 ring-amber/40">
+              WhisperFlow doesn&apos;t listen in {blockedLabel}. Nothing is recorded, read or inserted here. Change it in Settings, Privacy.
+            </p>
+          )}
           <div className="flex flex-col items-center gap-3 rounded-2xl bg-surface px-4 py-6 ring-1 ring-line">
             <button
               type="button"
               aria-pressed={recording}
               aria-describedby={`${ids.clip}-hint`}
+              disabled={blocked}
               {...holdProps("dictation")}
               className={cn(
                 "grid size-32 touch-none place-items-center rounded-full text-base font-semibold select-none",
                 "transition-[transform,background-color] duration-150 ease-[cubic-bezier(.22,1,.36,1)]",
-                recording ? "scale-95 bg-ink text-sky" : "bg-amber text-[#fff8ef] shadow-[0_16px_32px_-12px_#a3581b99]"
+                recording ? "scale-95 bg-ink text-sky" : "bg-amber text-[#fff8ef] shadow-[0_16px_32px_-12px_#a3581b99]",
+                blocked && "cursor-not-allowed opacity-50 shadow-none"
               )}
             >
               {recording ? "Recording" : "Hold to record"}
@@ -501,6 +535,14 @@ export function DictateScreen() {
               <br />
               <kbd className="font-mono text-ink">{hotkeys.pasteLast}</kbd> pastes your last dictation.
             </p>
+            <p className="text-xs text-muted-foreground">Mic: {micName}</p>
+            {/* SET-03: with the overlay off, the status shows here */}
+            {!settings.behaviour.overlay && (
+              <p role="status" className="rounded-full bg-sky px-3 py-1 text-sm font-medium text-ink">
+                {STATUS[phase]}
+                {phase === "recording" && ` · ${Math.floor(elapsed / 1000)} s`}
+              </p>
+            )}
           </div>
 
           {/* CMD-01 Prompt Mode */}
@@ -533,6 +575,7 @@ export function DictateScreen() {
             <button
               type="button"
               aria-pressed={recordingPrompt}
+              disabled={blocked}
               {...holdProps("prompt")}
               className={cn(
                 "flex min-h-12 w-full touch-none items-center justify-center rounded-full text-sm font-semibold select-none",
@@ -609,7 +652,9 @@ export function DictateScreen() {
           });
         }}
       />
+      {settings.behaviour.overlay && (
       <OverlayPill
+        mic={micName}
         phase={phase}
         elapsedMs={elapsed}
         doneText={doneText}
@@ -618,6 +663,7 @@ export function DictateScreen() {
         pos={account?.overlay ?? null}
         onMove={(p) => setOverlay(p)}
       />
+      )}
     </div>
   );
 }

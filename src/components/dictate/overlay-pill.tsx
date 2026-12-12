@@ -18,13 +18,15 @@ type Props = {
   pos: { x: number; y: number } | null;
   /** Prompt Mode: the pill says "Prompt" while recording */
   prompt?: boolean;
+  /** SET-02: the active mic */
+  mic?: string;
   onMove: (pos: { x: number; y: number }) => void;
 };
 
 const BARS = [0.55, 0.9, 0.7, 1, 0.6, 0.85, 0.5];
 const time = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 
-export function OverlayPill({ phase, elapsedMs, doneText, hotkey, pos, prompt, onMove }: Props) {
+export function OverlayPill({ phase, elapsedMs, doneText, hotkey, pos, prompt, mic, onMove }: Props) {
   const reduce = useReducedMotion();
   const box = useRef<HTMLDivElement>(null);
   const pill = useRef<HTMLDivElement>(null);
@@ -107,6 +109,7 @@ export function OverlayPill({ phase, elapsedMs, doneText, hotkey, pos, prompt, o
                 return <span key={i} className="w-[3px] rounded-full bg-amber-soft" style={{ height: `${Math.round(h * 20)}px` }} />;
               })}
             </span>
+            {mic && <span className="hidden text-xs font-normal text-sky/80 sm:inline">{mic}</span>}
           </>
         )}
         {phase === "processing" && (

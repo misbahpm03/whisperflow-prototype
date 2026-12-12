@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { DataReceipt } from "@/components/dictate/data-receipt";
 import { StatusBadge } from "@/components/dictate/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -232,6 +233,7 @@ export function PromptCard({
           <Button type="button" variant="quiet" className="h-12 px-5" aria-expanded={changesOpen} aria-controls={ids.changes} onClick={() => setChangesOpen((o) => !o)}>
             What AI changed
           </Button>
+          <DataReceipt mode="prompt" />
         </div>
       </div>
 

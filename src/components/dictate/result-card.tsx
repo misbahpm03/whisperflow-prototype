@@ -7,7 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { Level } from "@/lib/dictation";
 import type { Guarded, GuardKept } from "@/lib/guard";
+import type { Replacement } from "@/lib/dictionary";
 import type { HistoryStatus } from "@/lib/store";
+import { DataReceipt } from "@/components/dictate/data-receipt";
 
 export type Latest = {
   entryId: string;
@@ -20,6 +22,8 @@ export type Latest = {
   final: string;
   guarded: Guarded[];
   kept: GuardKept[];
+  /** DIC-01: what your dictionary replaced */
+  dict: Replacement[];
   status: HistoryStatus;
 };
 
@@ -70,10 +74,22 @@ export function ResultCard({
           <Button type="button" variant="quiet" className="h-11 px-5" onClick={() => onCopy(latest.final)}>
             Copy
           </Button>
+          <DataReceipt mode="dictation" />
         </div>
+        {latest.dict.length > 0 && (
+          <p className="text-sm text-ink">
+            From your dictionary:{" "}
+            {latest.dict.map((d, i) => (
+              <span key={i}>
+                {i > 0 && ", "}
+                &ldquo;{d.from}&rdquo; became <span className="rounded-sm bg-[#d9e8f6] px-1 font-medium">{d.to}</span>
+              </span>
+            ))}
+          </p>
+        )}
       </div>
 
-      {open && <ChangesPanel id={panel} raw={latest.raw} final={latest.final} guarded={latest.guarded} onReinsert={onReinsert} />}
+      {open && <ChangesPanel id={panel} raw={latest.raw} final={latest.final} guarded={latest.guarded} dict={latest.dict} onReinsert={onReinsert} />}
     </Card>
   );
 }

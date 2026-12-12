@@ -15,6 +15,9 @@ import { codeTerms } from "../src/lib/code-terms.ts";
 import { buildPrompt } from "../src/lib/prompt.ts";
 import * as bill from "../src/lib/billing.ts";
 import { luhn, validateCard, outcomeFor, TEST_CARDS } from "../src/lib/card.ts";
+import { applyDictionary } from "../src/lib/dictionary.ts";
+import { SEED_TERMS } from "../src/lib/mock/settings.ts";
+import { comboFromEvent, hotkeyProblem, matchesHotkey } from "../src/lib/hotkeys.ts";
 
 const clip = (id) => CLIPS.find((c) => c.id === id);
 
@@ -149,5 +152,25 @@ assert.ok(validateCard({ number: "4242424242424242", expiry: "11/26", cvc: "123"
 assert.equal(validateCard({ number: "4242424242424242", expiry: "12/26", cvc: "123", name: "Sam" }, t0).expiry, undefined, "valid until the end of this month");
 assert.equal(outcomeFor("4000 0000 0000 0002"), "declined");
 assert.equal(outcomeFor("4000002760003184"), "3ds");
+
+// dictionary (DIC-01)
+const terms = [...SEED_TERMS, { term: "kubectl", soundsLike: "cube cuttle" }];
+const k = applyDictionary("Run cube cuttle get pods on staging.", terms);
+assert.equal(k.text, "Run kubectl get pods on staging.");
+assert.deepEqual(k.replaced, [{ from: "cube cuttle", to: "kubectl" }]);
+assert.equal(applyDictionary("ship the ios app with next js and postgres", terms).text, "ship the iOS app with Next.js and Postgres");
+assert.equal(applyDictionary("Run cube cuttle get pods.", SEED_TERMS).text, "Run cube cuttle get pods.", "no kubectl in the seed");
+assert.equal(applyDictionary("the iOSification of graphs", terms).text, "the iOSification of graphs", "no match inside a longer word");
+for (const c of CLIPS) assert.equal(applyDictionary(c.standard, SEED_TERMS).replaced.length, 0, `the seed dictionary leaves clip ${c.id} alone`);
+
+// hotkeys (SET-01)
+assert.equal(comboFromEvent({ key: "d", code: "KeyD", altKey: false, shiftKey: true, ctrlKey: true, metaKey: false }), "Ctrl+Shift+D");
+assert.equal(comboFromEvent({ key: "Shift", code: "ShiftLeft", altKey: false, shiftKey: true, ctrlKey: false, metaKey: false }), null);
+const others = { "Prompt Mode": "Alt+P", "paste-last": "Alt+Shift+V" };
+assert.match(hotkeyProblem("Ctrl+C", others), /common system or browser shortcut/);
+assert.match(hotkeyProblem("Alt+P", others), /already your Prompt Mode hotkey/);
+assert.match(hotkeyProblem("D", others), /Add Alt, Ctrl or Cmd/);
+assert.equal(hotkeyProblem("Ctrl+Shift+D", others), null);
+assert.equal(matchesHotkey({ code: "KeyD", altKey: false, shiftKey: true, ctrlKey: true, metaKey: false }, "Ctrl+Shift+D"), true);
 
 console.log("check-logic: all passed");

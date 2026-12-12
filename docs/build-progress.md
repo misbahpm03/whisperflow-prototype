@@ -13,7 +13,7 @@ The scope numbers the stretch batches 9 to 19. This list numbers them 11 to 21, 
 | 3 | History and recovery | HIS-01, HIS-02, HIS-03, HIS-04†, HIS-06, CAP-07, PLT-04 | Done (6 of 7; HIS-04 comes in step 9) |
 | 4 | Prompt Mode | CMD-01, CMD-02, CMD-03, OUT-07, PRV-06 | Done |
 | 5 | Billing with mock transactions | BIL-01, BIL-02, BIL-03, BIL-04†, BIL-05, BIL-06, BIL-08, BIL-10† | Done (6 of 8; BIL-04 and BIL-10 come in step 9) |
-| 6 | Settings | SET-01, SET-02, SET-03, SET-04†, DIC-01, DIC-03†, PRV-01, PRV-03, PRV-04 | Not started |
+| 6 | Settings | SET-01, SET-02, SET-03, SET-04†, DIC-01, DIC-03†, PRV-01, PRV-03, PRV-04 | Done (7 of 9; SET-04 and DIC-03 come later) |
 | 7 | Onboarding | ONB-02, ONB-03, ONB-04, ONB-05, ONB-06† | Not started |
 | 8 | Usage meter and team admin | LIM-01, LIM-02, LIM-03, LIM-04, TEM-01, TEM-02, TEM-03, TEM-04†, TEM-05†, ADM-01, ADM-02 | Not started |
 | 9 | Finish † items, part 1 | CAP-02, SUP-03, HIS-04, BIL-04, BIL-10 | Not started |
@@ -101,3 +101,16 @@ Done: BIL-01, BIL-02, BIL-03, BIL-05, BIL-06, BIL-08. Left for step 9: BIL-04 (b
 - Payments table with payments, failed renewals and refunds.
 - Judge tools also has "Move 1 week ahead" and a readout of the demo clock, so the grace end can be reached.
 - `npm run check:logic` covers the state machine and the card checks.
+
+### Step 6: Settings (done)
+
+Done: SET-01, SET-02, SET-03, DIC-01, PRV-01, PRV-03, PRV-04. Left for later: SET-04 (per-app rules, a Rules tab after App) and DIC-03 (snippets, a section under the dictionary).
+
+- /settings has five tabs (Hotkeys, Mic, App, Dictionary, Privacy) on the WAI-ARIA tabs pattern: arrow keys, Home and End, the tab in the URL hash. Every change saves to the store at once with a small "Saved" toast.
+- Hotkeys (SET-01): dictation, Prompt Mode, paste-last and a command slot for later. "Change" listens for the next combo and Esc cancels. A clash with another WhisperFlow hotkey or a common system or browser shortcut (Ctrl or Cmd with C, V, X, Z, T, W, Tab and more) is refused with an announced reason. A combo also needs Alt, Ctrl or Cmd. Restore defaults. Dictate uses the new keys at once.
+- Mic (SET-02): Built-in microphone (system default), USB headset, Wireless earbuds. "Simulate disconnect" removes the picked mic, falls back to the default and says so in a toast; "Plug mics back in" undoes it. Dictate and the pill show the active mic.
+- App (SET-03): start and stop sounds (a soft Web Audio tone on Dictate), the overlay pill (off shows the status next to the record button), launch at login and menu bar (saved for the desktop app).
+- Dictionary (DIC-01): 10 seed terms per account, no kubectl. Add with an optional "sounds like", edit, delete, case kept exactly, duplicates refused. On Dictate it runs after clean-up and before the meaning guard; replaced words are marked "From your dictionary" on the result and in the diff. New clip "Command with a tech term" says "cube cuttle".
+- Privacy: the training switch, off by default (PRV-01); the never-listen list seeded with Password manager and Banking app (PRV-04), where Dictate disables the record button and hotkeys and nothing is read or inserted (inserting from History too); Reset Prompt Mode consent, with the Help line pointing here.
+- Data receipt (PRV-03): on the latest result, the prompt result and every History entry. Where it went (mock providers and regions in `src/lib/mock/settings.ts`), what was kept and whether it was used for training, which follows the switch.
+- `npm run check:logic` covers the dictionary and the hotkey rules.

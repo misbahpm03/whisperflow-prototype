@@ -7,13 +7,15 @@ import { ACCOUNTS, findAccount, type Plan, type Role } from "@/lib/mock/accounts
 import { FREE, seedPro, type BillingState } from "@/lib/billing";
 import { seedHistory } from "@/lib/mock/history";
 import type { PlanId } from "@/lib/mock/plans";
+import { SEED_NEVER_LISTEN, SEED_TERMS, type Term } from "@/lib/mock/settings";
+import type { Replacement } from "@/lib/dictionary";
 import { emptyFields, type AppId } from "@/lib/mock/targets";
 
 // One store, saved per account under "wf:v1:<email>" plus "wf:v1:session". Later steps add fields to AccountState.
 
 export type ContactMessage = { id: string; at: string; message: string; plan: Plan; browser: string; appVersion: string };
 
-export type Hotkeys = { record: string; pasteLast: string; prompt: string };
+export type Hotkeys = { record: string; pasteLast: string; prompt: string; command: string };
 /** PRV-06: asked once, before Prompt Mode first reads the editor */
 export type PromptConsent = "unset" | "allowed" | "denied";
 
@@ -31,6 +33,8 @@ export type HistoryEntry = {
   /** offline: saved while offline, waiting to retry (PLT-04); retried: a late success, kept in History (CAP-07) */
   status: HistoryStatus;
   guardKept: boolean;
+  /** DIC-01: what the dictionary replaced, for the "From your dictionary" mark */
+  dict?: Replacement[];
 };
 
 export type HistoryStatus = "inserted" | "not inserted" | "needs retry" | "retrying" | "offline" | "retried";
@@ -38,13 +42,29 @@ export type HistoryStatus = "inserted" | "not inserted" | "needs retry" | "retry
 /** The Dictate panel's fields and simulated cursor, kept so History can insert into them (HIS-03). */
 export type DictateState = { fields: Record<AppId, string>; cursor: Record<AppId, boolean>; lastCursor: AppId | null };
 
+export type Settings = {
+  cleanupLevel: Level;
+  hotkeys: Hotkeys;
+  promptConsent: PromptConsent;
+  /** SET-02: the picked mic and the ones that were unplugged */
+  mic: { selected: string; disconnected: string[] };
+  /** SET-03: sounds and overlay work here; the last two are desktop-app settings, saved for later */
+  behaviour: { sounds: boolean; overlay: boolean; launchAtLogin: boolean; menuBar: boolean };
+  /** PRV-01: off by default */
+  training: boolean;
+  /** PRV-04: app ids where WhisperFlow never records, reads context or inserts */
+  neverListen: string[];
+};
+
 export type AccountState = {
   email: string;
   plan: Plan;
   role: Role;
   contactMessages: ContactMessage[];
   /** step 2: the clean-up level (onboarding sets it in step 7) and the hotkeys (Settings rebinds them in step 6) */
-  settings: { cleanupLevel: Level; hotkeys: Hotkeys; promptConsent: PromptConsent };
+  settings: Settings;
+  /** DIC-01: the personal dictionary */
+  dictionary: Term[];
   /** CAP-03: where the overlay pill was dragged, in px from the top left; null is the default spot */
   overlay: { x: number; y: number } | null;
   history: HistoryEntry[];
@@ -54,7 +74,7 @@ export type AccountState = {
   seededAt: string;
 };
 
-export const DEFAULT_HOTKEYS: Hotkeys = { record: "Alt+Space", pasteLast: "Alt+Shift+V", prompt: "Alt+P" };
+export const DEFAULT_HOTKEYS: Hotkeys = { record: "Alt+Space", pasteLast: "Alt+Shift+V", prompt: "Alt+P", command: "Alt+K" };
 
 /** clockOffsetDays: the demo clock (Judge tools moves it); now() in src/lib/clock.ts adds it to the real time */
 type Persisted = { session: string | null; accounts: Record<string, AccountState>; clockOffsetDays: number };
@@ -80,6 +100,9 @@ type Store = Persisted & {
   addContactMessage: (m: Omit<ContactMessage, "id" | "at">) => void;
   setCleanupLevel: (level: Level) => void;
   setPromptConsent: (c: PromptConsent) => void;
+  /** change any settings of the signed-in account */
+  updateSettings: (fn: (s: Settings) => Partial<Settings>) => void;
+  setDictionary: (fn: (terms: Term[]) => Term[]) => void;
   setOverlay: (pos: { x: number; y: number } | null) => void;
   addHistory: (e: Omit<HistoryEntry, "id" | "at">) => string;
   updateHistory: (id: string, patch: Partial<HistoryEntry>) => void;
@@ -98,7 +121,16 @@ export function seedAccount(email: string): AccountState {
     plan: a.plan,
     role: a.role,
     contactMessages: [],
-    settings: { cleanupLevel: "standard", hotkeys: { ...DEFAULT_HOTKEYS }, promptConsent: "unset" },
+    settings: {
+      cleanupLevel: "standard",
+      hotkeys: { ...DEFAULT_HOTKEYS },
+      promptConsent: "unset",
+      mic: { selected: "builtin", disconnected: [] },
+      behaviour: { sounds: true, overlay: true, launchAtLogin: true, menuBar: true },
+      training: false,
+      neverListen: [...SEED_NEVER_LISTEN],
+    },
+    dictionary: SEED_TERMS.map((t, i) => ({ ...t, id: `term-${i + 1}` })),
     overlay: null,
     history: seedHistory(),
     dictate: { fields: emptyFields(), cursor: { chat: true, email: false, code: false, ai: false, page: false }, lastCursor: "chat" },
@@ -195,6 +227,8 @@ export const useAppStore = create<Store>()(
       setCleanupLevel: (level) => patchMe(set, get, (a) => ({ settings: { ...a.settings, cleanupLevel: level } })),
       setOverlay: (pos) => patchMe(set, get, () => ({ overlay: pos })),
       setPromptConsent: (c) => patchMe(set, get, (a) => ({ settings: { ...a.settings, promptConsent: c } })),
+      updateSettings: (fn) => patchMe(set, get, (a) => ({ settings: { ...a.settings, ...fn(a.settings) } })),
+      setDictionary: (fn) => patchMe(set, get, (a) => ({ dictionary: fn(a.dictionary) })),
       addHistory: (e) => {
         const id = crypto.randomUUID();
         // stamped with the demo clock, so an entry made after a clock jump is still "Today"
@@ -229,7 +263,13 @@ export const useAppStore = create<Store>()(
             ? {
                 ...seed,
                 ...saved,
-                settings: { ...seed.settings, ...saved.settings, hotkeys: { ...seed.settings.hotkeys, ...saved.settings?.hotkeys } },
+                settings: {
+                  ...seed.settings,
+                  ...saved.settings,
+                  hotkeys: { ...seed.settings.hotkeys, ...saved.settings?.hotkeys },
+                  mic: { ...seed.settings.mic, ...saved.settings?.mic },
+                  behaviour: { ...seed.settings.behaviour, ...saved.settings?.behaviour },
+                },
                 dictate: { ...seed.dictate, ...saved.dictate },
               }
             : saved;

@@ -64,6 +64,15 @@ export const CLIPS: Clip[] = [
     standard: "Thanks for watching.",
   },
   {
+    // step 6: add kubectl to the dictionary with "cube cuttle" and dictate this again (DIC-01)
+    id: "kubectl",
+    label: "Command with a tech term",
+    durationMs: 3800,
+    raw: "um, run cube cuttle get pods on staging",
+    light: "Run cube cuttle get pods on staging.",
+    standard: "Run cube cuttle get pods on staging.",
+  },
+  {
     id: "short",
     label: "Short one",
     durationMs: 1600,

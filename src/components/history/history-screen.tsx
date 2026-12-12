@@ -3,6 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ChangesPanel } from "@/components/dictate/changes-panel";
+import { DataReceipt } from "@/components/dictate/data-receipt";
 import { STATUS_LABEL, StatusBadge } from "@/components/dictate/status-badge";
 import {
   AlertDialog,
@@ -87,6 +88,10 @@ export function HistoryScreen() {
     const { session, accounts } = useAppStore.getState();
     const d = session ? accounts[session]?.dictate : null;
     const target = d?.lastCursor && d.cursor[d.lastCursor] ? d.lastCursor : null;
+    const never = session ? accounts[session]?.settings.neverListen ?? [] : [];
+    if (target && never.includes(target)) {
+      return notify.info(`WhisperFlow doesn't listen in ${targetLabel(target)}`, { description: "Nothing was inserted. Change it in Settings, Privacy." });
+    }
     if (!target) {
       return notify.error("No text field in focus", "pasting-fails", { description: "Open Dictate and click a text field, then insert again." });
     }
@@ -300,6 +305,7 @@ export function HistoryScreen() {
                                   {a.label}
                                 </button>
                               ))}
+                              <DataReceipt mode={h.mode} />
                             </div>
                           </div>
                         </div>
@@ -308,6 +314,7 @@ export function HistoryScreen() {
                             raw={h.raw}
                             final={h.final}
                             guarded={splitSentences(h.raw).flatMap(findGuarded)}
+                            dict={h.dict}
                             onReinsert={insert}
                             reinsertLabel="Insert this version"
                           />
