@@ -99,4 +99,8 @@ Next.js 15 (App Router, static export), React 19, TypeScript, Tailwind CSS v4, s
 
 ## 5 bets
 
-To be written by the author.
+1. Engineers who prompt AI coding agents come first; founders and PMs follow.
+2. Trust is the product: a meaning guard, and users see what AI changed.
+3. Prompt Mode turns a spoken ramble into a structured prompt.
+4. Mac first, with a web app and a thin desktop helper; Windows around month 6.
+5. Private by default: no training without opt-in, nothing kept in the cloud.
