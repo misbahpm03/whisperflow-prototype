@@ -270,7 +270,7 @@ STACK: Next.js (App Router) + TypeScript + Tailwind + shadcn/ui + Framer Motion.
 - Ask me at most 2 questions, only if something blocks you; otherwise state your assumptions in 5 lines and start.
 
 WHEN DONE, reply with: what you built, anything you skipped or were unsure about, and 3 things I should test by hand.
-Outcome: Claude built the tokens in `src/app/globals.css`, Button, Card, Badge, WaveLine, Typewriter, the split hero (80 ms headline, 20 ms transcript, "Meaning preserved" badge, loop) and a placeholder /login. Lint and build passed. Nothing was committed yet. Claude flagged things it was unsure of: it made up a "Hold ⌥ Space" hotkey line, because the docs name no default hotkey; the nav anchors went nowhere; and highlighting "before" might confuse. My follow-up "Run locally and share me the link" got http://localhost:3000. I did not keep building on this hero. The next prompt replaced the landing plan with a full brief. [reason not recorded, fill in] The made-up hotkey line was gone after the next round ("the page says 'the hotkey' and never names one"), because the docs name no key. AI self-corrected: Claude had flagged the hotkey as made up, and removed it itself in the next build.
+Outcome: Claude built the tokens in `src/app/globals.css`, Button, Card, Badge, WaveLine, Typewriter, the split hero (80 ms headline, 20 ms transcript, "Meaning preserved" badge, loop) and a placeholder /login. Lint and build passed. Nothing was committed yet. Claude flagged things it was unsure of: it made up a "Hold ⌥ Space" hotkey line, because the docs name no default hotkey; the nav anchors went nowhere; and highlighting "before" might confuse. My follow-up "Run locally and share me the link" got http://localhost:3000. I did not keep building on this hero. The next prompt replaced the landing plan with a full brief. The made-up hotkey line was gone after the next round ("the page says 'the hotkey' and never names one"), because the docs name no key. AI self-corrected: Claude had flagged the hotkey as made up, and removed it itself in the next build.
 
 ## 12 Dec 2026, 01:09 (Asia/Dhaka) — Claude Code (unslop)
 Goal: Replace the hero-only plan with a full landing page brief: one idea (messy voice in, clean text out), anti-generic rules, and a design brief to approve before building.
@@ -334,7 +334,7 @@ Outcome: Pushback, mine (bug report): "FIx the overlapping issue on hold to talk
 Goal: A context file about the landing page that I can paste into another Claude chat.
 Prompt: Read the landing page we built (the "/" route and everything it uses: components, design tokens, animations, copy, assets) and write ONE Markdown file: docs/landing-page-context.md. Its purpose: I will paste it into a different Claude chat so that chat fully understands the landing page without seeing the code. Base it ONLY on what is actually in the repo and docs/. Do not invent anything. If something is unclear or missing, write "not found" or "unsure". Do not change any code. [...]
 Keep it complete but not padded, ideally under 400 lines. At the end, tell me the file path and the 5 most important things in it.
-Outcome: Claude wrote `docs/landing-page-context.md` at 471 lines, over my target. It said the extra was the exact on-screen copy and offered to trim it. [whether I asked for a trim is not recorded, fill in] Gaps it listed: /login a placeholder, no mobile menu, not deployed. Then "Stop npm run dev". The file was committed with step 1 (dca77e6).
+Outcome: Claude wrote `docs/landing-page-context.md` at 471 lines, over my target. It said the extra was the exact on-screen copy and offered to trim it. Gaps it listed: /login a placeholder, no mobile menu, not deployed. Then "Stop npm run dev". The file was committed with step 1 (dca77e6).
 
 ## 12 Dec 2026, 03:16 (Asia/Dhaka) — Claude (app, Project chat: Prototype build)
 Goal: Get one ready-to-paste prompt at a time to build the whole prototype in my own terminal, on top of the landing page I had already built.
@@ -359,7 +359,7 @@ Rules for every step from now on:
 9. Create docs/build-progress.md: a table of all 22 build steps [...]
 - Commit with a message naming the feature IDs, then deploy with npx vercel --prod.
 - Finish with a short report: files added or changed, routes, feature IDs done, anything you skipped or changed from the scope, and the deploy URL.
-Outcome: Built and committed: zustand store per account, /login with password and magic link, the app shell, sonner toasts with "How to fix" links, /help with 4 guides, the Judge tools drawer and `docs/build-progress.md`. Claude then started the Vercel deploy I had asked for. Pushback, mine: I rejected that tool call, and the transcript logs "[Request interrupted by user for tool use]". My next message was "Stop npm run dev". Claude reported it as built but not deployed, with the command for me to run later. Every step prompt after this says "Do not deploy". [reason not recorded, fill in] Claude also used a darker error red (#8f1c15) in the app to reach 7:1 contrast. Commit dca77e6 "Step 1: login and app shell (PLT-01, ONB-01, NOT-01, SUP-01, ACC-01)".
+Outcome: Built and committed: zustand store per account, /login with password and magic link, the app shell, sonner toasts with "How to fix" links, /help with 4 guides, the Judge tools drawer and `docs/build-progress.md`. Claude then started the Vercel deploy I had asked for. Pushback, mine: I rejected that tool call, and the transcript logs "[Request interrupted by user for tool use]". My next message was "Stop npm run dev". Claude reported it as built but not deployed, with the command for me to run later. Every step prompt after this says "Do not deploy". Claude also used a darker error red (#8f1c15) in the app to reach 7:1 contrast. Commit dca77e6 "Step 1: login and app shell (PLT-01, ONB-01, NOT-01, SUP-01, ACC-01)".
 
 ## 12 Dec 2026, 03:41 (Asia/Dhaka) — Claude (app, Project chat: Prototype build)
 Goal: Move to step 2 and change how each step ends.
@@ -370,8 +370,8 @@ Prompt:
 
 Outcome:
 
-- **Changed:** the first plan deployed to Vercel after every step. From prompt 2 on, every step ends with a commit only and no deploy. [reason not recorded, fill in]
-- **Folded in:** after this I sent "next" (and "?" or "next step" a few times) to get prompts 3 to 22, one at a time. I did not paste the step reports back, so each prompt assumed the step before had gone as planned. At prompt 3 the AI flagged that my notes gave the deadline as 12:00 PM that day and offered to switch to the README first. I carried on with the build. [reason not recorded, fill in]
+- **Changed:** the first plan deployed to Vercel after every step. From prompt 2 on, every step ends with a commit only and no deploy.
+- **Folded in:** after this I sent "next" (and "?" or "next step" a few times) to get prompts 3 to 22, one at a time. I did not paste the step reports back, so each prompt assumed the step before had gone as planned. At prompt 3 the AI flagged that my notes gave the deadline as 12:00 PM that day and offered to switch to the README first. I carried on with the build.
 - **Folded in:** I asked "How many steps are left to complete the prototype?" after prompt 20. Answer: three, counting the one in progress (20 Notifications, 21 the four "Coming soon" pages, 22 the final pass).
 - **AI flagged in prompt 22:** the README needs my 5 bets, which were not written in any project file, so the prompt leaves an empty "5 bets" heading for me to write instead of letting the tool invent them. The live Vercel link is still a separate step.
 - **Result:** prompts 1 to 22 sent. Final counts in the plan: 65 of 65 core, 40 of 40 working stretch, 4 placeholder pages.
@@ -393,7 +393,7 @@ Prompt: Read docs/prototype-scope.md (section 2 Judge tools, section 5 step 3) a
 1. Seed data (src/lib/mock/history.ts). About 25 entries per account [...] One or two entries should mention an invoice, so the search "invoice" from the Where to click map finds something. [...]
 6. Offline and retry (PLT-04, CAP-07), real logic. [...] Because the user has moved on, retried text goes to History, never into the current app. [...]
 - Finish with a short report: files added or changed, feature IDs done, anything skipped or changed from the scope.
-Outcome: While Claude was waiting longer for a slow first sign-in in its test script, Pushback, mine (redirect): I interrupted it ("[Request interrupted by user]") and sent "complete it". [reason not recorded, fill in] Claude finished the checks and committed. Design choices it reported: Dictate's field text and cursor moved into the store so History's Insert can reach them, the first retry fails on purpose so the 1 s and 2 s backoff is visible, and "Go offline" is not saved across reloads. Commit f3c6db2 "Step 3: History and recovery (...)".
+Outcome: While Claude was waiting longer for a slow first sign-in in its test script, Pushback, mine (redirect): I interrupted it ("[Request interrupted by user]") and sent "complete it". Claude finished the checks and committed. Design choices it reported: Dictate's field text and cursor moved into the store so History's Insert can reach them, the first retry fails on purpose so the 1 s and 2 s backoff is visible, and "Go offline" is not saved across reloads. Commit f3c6db2 "Step 3: History and recovery (...)".
 
 ## 12 Dec 2026, 11:59 (Asia/Dhaka) — Claude Code
 Goal: Step 4: Prompt Mode in the Code editor and AI chat targets, with consent, the context chip, file tagging and code terms.
@@ -476,7 +476,7 @@ Prompt: Read docs/prototype-scope.md (section 6 step 12, section 7 "Stretch: Com
 [...]
 5. Create a ticket (INT-03). Build a title from the first sentence (trimmed to about 60 characters, real logic) and use the rest as the description, adding nothing the speaker didn't say. [...]
 - Finish with a short report: files added or changed, feature IDs done, anything skipped or changed from the scope.
-Outcome: Claude flagged it first: "this step reuses the ConfirmCard and the Alt+K command hotkey 'from step 13', but step 13 hasn't been built yet. Steps went from 12 to 14." Rather than stop, it built a small generic ConfirmCard and wired Alt+K for these commands only, counted no CMD IDs as done, and said so in the progress doc. It added a "post this to #random" clip so the unknown-channel error can be seen. Claude flagged the missing step 13 again in the reports for steps 15, 18, 19, 20 and 21. I did not act on it. I never went back to step 13 (CMD-04 to CMD-08, INS-07). [reason not recorded, fill in] Commit 922d9cd "Step 14: Integrations (INT-02, INT-03)".
+Outcome: Claude flagged it first: "this step reuses the ConfirmCard and the Alt+K command hotkey 'from step 13', but step 13 hasn't been built yet. Steps went from 12 to 14." Rather than stop, it built a small generic ConfirmCard and wired Alt+K for these commands only, counted no CMD IDs as done, and said so in the progress doc. It added a "post this to #random" clip so the unknown-channel error can be seen. Claude flagged the missing step 13 again in the reports for steps 15, 18, 19, 20 and 21. I did not act on it. I never went back to step 13 (CMD-04 to CMD-08, INS-07). Commit 922d9cd "Step 14: Integrations (INT-02, INT-03)".
 
 ## 12 Dec 2026, 18:21 (Asia/Dhaka) — Claude Code
 Goal: Step 15 (stretch C): learn from my fixes, US or UK spelling, play audio, the language check and translation, and seeding the dictionary.
@@ -589,7 +589,7 @@ Prompt:
 
 Outcome:
 
-- **Changed:** the open questions section and the two places that pointed to it were removed from both files. The PDF stayed 4 pages, with page 4 holding only the risks and the cut list. The number check still passed. [reason not recorded, fill in]
+- **Changed:** the open questions section and the two places that pointed to it were removed from both files. The PDF stayed 4 pages, with page 4 holding only the risks and the cut list. The number check still passed.
 
 ## 12 Dec 2026, 22:44 (Asia/Dhaka) — Claude (app, Project chat: Roadmap)
 Goal: Fix the two dependency loops the roadmap found in the feature list, and make four edits to the roadmap.
@@ -638,7 +638,7 @@ Prompt:
 
 Outcome:
 
-- **Decided:** Deepgram for speech-to-text, and the meaning guard runs on our backend. For hosting I picked all on AWS. The AI had recommended one TypeScript backend on Vercel with Supabase, as one codebase with no DevOps person. [reason not recorded, fill in]
+- **Decided:** Deepgram for speech-to-text, and the meaning guard runs on our backend. For hosting I picked all on AWS. The AI had recommended one TypeScript backend on Vercel with Supabase, as one codebase with no DevOps person.
 - **AI produced:** docs/architecture.pdf (4 landscape pages) and docs/architecture.md: a system diagram coloured by phase with the privacy boundary and 5 design decisions, the dictation flow in 13 numbered steps with the latency path and failure paths, a data and privacy map with the billing and limits flow, and a table of 16 components with feature IDs, owner lane and main risk, plus what the prototype fakes vs what is real.
 - **Gaps shown, as I asked:** all 122 features have a home. Three components have no feature behind them: cloud operations, release and code signing, and tracking speech and LLM costs. One tension: CAP-14 resumable upload vs zero cloud retention.
 - **AI changed:** the traceability check moved from page 4 to page 1, because page 4 had no room.
